@@ -236,6 +236,94 @@ export async function migrate(): Promise<void> {
         row_data     JSONB        NOT NULL,
         archived_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW()
       );
+
+      -- dso.open-regels.nl: the nightly quality map of DSO activities. Runs and
+      -- results are append-only; only a dso_map_item's status changes, while
+      -- its run is in progress.
+      CREATE TABLE IF NOT EXISTS dso_map_run (
+        id           UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+        env          TEXT        NOT NULL,
+        datum        DATE        NOT NULL,   -- run date, Europe/Amsterdam
+        activities   JSONB       NOT NULL,   -- the activity list this run used
+        trigger      TEXT        NOT NULL
+                       CHECK (trigger IN ('schedule', 'manual')),
+        status       TEXT        NOT NULL
+                       CHECK (status IN ('running', 'completed', 'failed')),
+        counts       JSONB,                  -- items per status, once finished
+        error        TEXT,
+        started_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        finished_at  TIMESTAMPTZ
+      );
+
+      CREATE TABLE IF NOT EXISTS dso_map_item (
+        run_id          UUID        NOT NULL REFERENCES dso_map_run(id),
+        level           TEXT        NOT NULL,
+        authority_code  TEXT        NOT NULL,
+        activity_key    TEXT        NOT NULL,   -- the normalised activity name
+        activity_name   TEXT        NOT NULL,
+        status          TEXT        NOT NULL DEFAULT 'pending'
+                          CHECK (status IN ('pending', 'done', 'not_published', 'ambiguous', 'failed')),
+        match_count     INTEGER,
+        error           TEXT,
+        updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (run_id, level, authority_code, activity_key)
+      );
+
+      CREATE INDEX IF NOT EXISTS dso_map_item_lookup
+        ON dso_map_item (level, activity_key, authority_code);
+
+      CREATE TABLE IF NOT EXISTS dso_map_result (
+        id               BIGSERIAL   PRIMARY KEY,
+        run_id           UUID        NOT NULL REFERENCES dso_map_run(id),
+        level            TEXT        NOT NULL,
+        authority_code   TEXT        NOT NULL,
+        activity_key     TEXT        NOT NULL,
+        urn              TEXT        NOT NULL,
+        omschrijving     TEXT,
+        rule_sets        JSONB       NOT NULL,   -- per rule set {identifier, sttrVersie, begindatum} or null
+        quality_profile  JSONB       NOT NULL,
+        failures         JSONB       NOT NULL DEFAULT '[]',
+        fetched_at       TIMESTAMPTZ NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS dso_map_result_lookup
+        ON dso_map_result (level, activity_key, authority_code, fetched_at DESC);
+      -- The public endpoints join one run's results. Through the index above,
+      -- that would read every night's result of every gemeente.
+      CREATE INDEX IF NOT EXISTS dso_map_result_run
+        ON dso_map_result (run_id, level, activity_key, authority_code);
+
+      -- Per gemeente and activity: the outcome of the latest completed run that
+      -- covered it and, when that failed, the last run in which it succeeded.
+      -- A run that covered a single gemeente only moves that gemeente.
+      CREATE OR REPLACE VIEW dso_map_latest AS
+      WITH latest AS (
+        SELECT DISTINCT ON (i.level, i.activity_key, i.authority_code)
+               i.level, i.activity_key, i.authority_code,
+               i.status, i.match_count, i.error,
+               r.id AS run_id, r.env, r.datum
+        FROM dso_map_item i
+        JOIN dso_map_run r ON r.id = i.run_id
+        WHERE r.status = 'completed'
+        ORDER BY i.level, i.activity_key, i.authority_code, r.started_at DESC
+      ),
+      last_success AS (
+        SELECT DISTINCT ON (i.level, i.activity_key, i.authority_code)
+               i.level, i.activity_key, i.authority_code,
+               i.status AS success_status, i.match_count AS success_match_count,
+               r.id AS success_run_id, r.datum AS success_datum
+        FROM dso_map_item i
+        JOIN dso_map_run r ON r.id = i.run_id
+        WHERE r.status = 'completed'
+          AND i.status IN ('done', 'ambiguous', 'not_published')
+        ORDER BY i.level, i.activity_key, i.authority_code, r.started_at DESC
+      )
+      SELECT l.level, l.activity_key, l.authority_code,
+             l.status, l.match_count, l.error, l.run_id, l.env, l.datum,
+             s.success_status, s.success_match_count, s.success_run_id, s.success_datum,
+             (l.status = 'failed' AND s.success_run_id IS NOT NULL) AS stale
+      FROM latest l
+      LEFT JOIN last_success s USING (level, activity_key, authority_code);
     `);
 
     const archived = await client.query<{ lde_id: string; kept_lde_id: string }>(

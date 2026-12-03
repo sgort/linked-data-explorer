@@ -84,3 +84,6 @@ flattened
 
 # Brainstorming companion mockups (superpowers), local scratch.
 .superpowers/
+
+# Design/briefing handoff packages: scratch input to port from, never committed.
+*-handoff/

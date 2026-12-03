@@ -1,0 +1,141 @@
+name: DSO map nightly
+
+# Fills the map behind dso.open-regels.nl: asks the PRODUCTION backend to profile
+# the configured DSO activities for every gemeente, and follows the run to its
+# end. The work itself happens in the backend; this is its clock and its alarm.
+# docs/dso-map.md describes the batch, the sign-in and the settings used here.
+#
+# A scheduled workflow runs from the default branch, acc, while the backend it
+# calls is deployed from main. So the schedule does nothing until the repository
+# variable DSO_MAP_NIGHTLY_ENABLED is 'true', which is set once production has
+# the batch, its Keycloak client exists and the dry run has been done. A manual
+# run does not need the variable.
+on:
+  schedule:
+    # 01:17 UTC: 02:17 in winter and 03:17 in summer, outside office hours
+    # either way. Off the hour, when GitHub's queue is shorter.
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+    inputs:
+      activities:
+        description: 'Activity names, comma-separated (empty: all configured)'
+        required: false
+        type: string
+      authorities:
+        description: 'Gemeente codes, comma-separated, e.g. gm0995,gm0361 (empty: all)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+# Never cancelled: the run goes on in the backend whether or not a job watches.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: dso-map-run
+    if: github.event_name == 'workflow_dispatch' || vars.DSO_MAP_NIGHTLY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    # Calls two APIs and checks nothing out.
+    permissions: {}
+    steps:
+      - name: Start the run and follow it to its end
+        env:
+          RUNS_URL: https://backend.linkeddata.open-regels.nl/v1/dso/map/runs
+          TOKEN_URL: https://keycloak.open-regels.nl/realms/ronl/protocol/openid-connect/token
+          CLIENT_ID: ${{ vars.DSO_MAP_CLIENT_ID || 'lde-batch' }}
+          CLIENT_SECRET: ${{ secrets.DSO_MAP_CLIENT_SECRET }}
+          ACTIVITIES: ${{ inputs.activities }}
+          AUTHORITIES: ${{ inputs.authorities }}
+          TRIGGER: ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
+        run: |
+          if [ -z "$CLIENT_SECRET" ]; then
+            echo "::error::The secret DSO_MAP_CLIENT_SECRET is not set; see docs/dso-map.md"
+            exit 1
+          fi
+
+          body=$(jq -cn '
+            def list: split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != ""));
+            {trigger: env.TRIGGER}
+            + (env.ACTIVITIES | list | if . == [] then {} else {activities: .} end)
+            + (env.AUTHORITIES | list | if . == [] then {} else {authorities: .} end)')
+
+          # call METHOD URL [BODY] -> $status and $answer. Status 000 when nothing
+          # answered. Signs in every time: a token lives for minutes, a run for hours.
+          call() {
+            local token reply
+            status=000
+            answer=''
+            token=$(printf %s "$CLIENT_SECRET" | curl -sS -m 30 "$TOKEN_URL" -d grant_type=client_credentials \
+              --data-urlencode "client_id=$CLIENT_ID" \
+              --data-urlencode client_secret@- \
+              | jq -r '.access_token // empty') || true
+            if [ -z "$token" ]; then
+              answer='Keycloak gave no token'
+              return
+            fi
+            reply=$(curl -sS -m 60 -w '\n%{http_code}' -X "$1" "$2" \
+              -H "Authorization: Bearer $token" \
+              ${3:+-H 'Content-Type: application/json' -d "$3"}) || true
+            status=${reply##*$'\n'}
+            answer=${reply%$'\n'*}
+          }
+
+          call POST "$RUNS_URL" "$body"
+          if [ "$status" != 202 ]; then
+            echo "::error::The run was not started (HTTP $status)"
+            printf '%s\n' "$answer"
+            exit 1
+          fi
+          run_id=$(jq -r .data.runId <<< "$answer")
+          echo "Run $run_id started (resumed: $(jq -r .data.resumed <<< "$answer"))"
+
+          # A deploy or restart of the backend leaves it unreachable for a few
+          # minutes. Ten unanswered polls in a row is something else.
+          unanswered=0
+          while true; do
+            sleep 60
+            call GET "$RUNS_URL/$run_id"
+            if [ "$status" != 200 ]; then
+              unanswered=$((unanswered + 1))
+              echo "HTTP $status, $unanswered in a row"
+              if [ "$unanswered" -ge 10 ]; then
+                echo "::error::Lost sight of run $run_id"
+                printf '%s\n' "$answer"
+                exit 1
+              fi
+              continue
+            fi
+            unanswered=0
+            state=$(jq -r .data.status <<< "$answer")
+            echo "$(date -u +%H:%M) $state $(jq -c .data.counts <<< "$answer")"
+            [ "$state" = running ] || break
+            # Still running, with no process working on it: a restart cut it
+            # short. The same request resumes it.
+            if [ "$(jq -r .data.active <<< "$answer")" = false ]; then
+              echo "The run was cut short; resuming it"
+              call POST "$RUNS_URL" "$body"
+              echo "HTTP $status"
+            fi
+          done
+
+          {
+            echo "### DSO map run \`$run_id\`: $state"
+            echo
+            jq -r '.data.counts | to_entries[] | "- \(.key): \(.value)"' <<< "$answer"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$state" != completed ]; then
+            echo "::error::Run $run_id $state: $(jq -r .data.error <<< "$answer")"
+            exit 1
+          fi
+          # A run in which some gemeenten failed is a normal night: they show their
+          # last result, marked as old. All of them failing is an outage.
+          if jq -e '.data.counts | (.failed // 0) > 0 and (.failed == add)' <<< "$answer" > /dev/null; then
+            echo "::error::Every gemeente failed: DSO is unreachable or refuses the API key"
+            exit 1
+          fi

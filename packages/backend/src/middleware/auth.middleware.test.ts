@@ -193,3 +193,40 @@ describe('optionalAuthor', () => {
     expect(res.body.user.sub).toBe('user-1');
   });
 });
+
+// The DSO map's nightly batch signs in with a role and a client of its own.
+describe('a guard for another role and client', () => {
+  const { requireAuthor: requireBatch } = createAuth({
+    getKey: (_header, callback) => callback(null, publicPem),
+    issuer: ISSUER,
+    clients: ['lde-batch'],
+    role: 'lde-batch',
+  });
+  const app = appWith(requireBatch);
+  const post = (claims: Record<string, unknown>) =>
+    request(app)
+      .post('/x')
+      .set('Authorization', `Bearer ${token(claims)}`);
+
+  test('admits that client with that role', async () => {
+    const res = await post({ azp: 'lde-batch', realm_access: { roles: ['lde-batch'] } });
+    expect(res.status).toBe(200);
+  });
+
+  test("a person's lde-author token does not start runs", async () => {
+    expect((await post({})).status).toBe(401);
+    const res = await post({ azp: 'lde-batch' });
+    expect(res.status).toBe(403);
+    expect(res.body.detail).toContain('lde-batch');
+  });
+
+  test("the batch's token is not an author's token", async () => {
+    const res = await request(appWith(requireAuthor))
+      .post('/x')
+      .set(
+        'Authorization',
+        `Bearer ${token({ azp: 'lde-batch', realm_access: { roles: ['lde-batch'] } })}`
+      );
+    expect(res.status).toBe(401);
+  });
+});

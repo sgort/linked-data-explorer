@@ -47,6 +47,11 @@ const formatDeploymentEnv = (env: string): string => {
   }
 };
 
+const positiveInt = (value: string | undefined, fallback: number): number => {
+  const parsed = parseInt(value ?? '', 10);
+  return parsed > 0 ? parsed : fallback;
+};
+
 /**
  * Application configuration
  */
@@ -179,6 +184,23 @@ export const config = {
       process.env.DSO_OZON_BASE_URL_PROD ||
       'https://service.omgevingswet.overheid.nl/publiek/omgevingsdocumenten/api/presenteren/v8',
     apiKey: process.env.DSO_API_KEY_PROD || '',
+  },
+
+  /**
+   * The nightly DSO map batch (dso.open-regels.nl). Its routes take a token of
+   * their own: role `role`, issued to one of `clients`. An author's token does
+   * not start runs.
+   */
+  dsoMap: {
+    role: process.env.DSO_MAP_ROLE || 'lde-batch',
+    clients: (process.env.DSO_MAP_CLIENTS || 'lde-batch')
+      .split(',')
+      .map((c) => c.trim())
+      .filter(Boolean),
+    /** Gemeenten worked on at the same time. Small: DSO is a shared service. */
+    concurrency: positiveInt(process.env.DSO_MAP_CONCURRENCY, 2),
+    /** Wait before the one retry. */
+    retryDelayMs: 5000,
   },
 
   edocs: {

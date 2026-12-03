@@ -198,3 +198,14 @@ const defaultAuth = createAuth({
 
 export const requireAuthor: RequestHandler = defaultAuth.requireAuthor;
 export const optionalAuthor: RequestHandler = defaultAuth.optionalAuthor;
+
+/**
+ * For the DSO map's nightly batch: the same check with a role and a client of
+ * its own, so neither token opens the other's routes.
+ */
+export const requireBatch: RequestHandler = createAuth({
+  getKey,
+  issuer: realmUrl,
+  clients: config.dsoMap.clients,
+  role: config.dsoMap.role,
+}).requireAuthor;

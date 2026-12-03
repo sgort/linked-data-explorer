@@ -41,9 +41,15 @@ import { fileURLToPath } from "node:url";
 
 import { XMLParser } from "fast-xml-parser";
 
-const OUTPUT_PATH = fileURLToPath(
-  new URL("../packages/frontend/src/data/dsoAuthorities.json", import.meta.url),
-);
+/**
+ * The same file twice: the frontend bundles its copy, and the backend's deploy
+ * artifact holds packages/backend only, so the DSO map batch needs one there.
+ * dsoMapConfig.test.ts fails when the two differ.
+ */
+const OUTPUTS = [
+  "packages/frontend/src/data/dsoAuthorities.json",
+  "packages/backend/config/dso-authorities.json",
+];
 
 /**
  * One export per authority level. `matchType` is the value that must appear
@@ -184,10 +190,15 @@ const output = {
   authorities: allAuthorities,
 };
 
-writeFileSync(OUTPUT_PATH, JSON.stringify(output, null, 2) + "\n");
+for (const file of OUTPUTS) {
+  writeFileSync(
+    fileURLToPath(new URL(`../${file}`, import.meta.url)),
+    JSON.stringify(output, null, 2) + "\n",
+  );
+}
 
 console.log(
   `\nWrote ${allAuthorities.length} authorities to ` +
-    `packages/frontend/src/data/dsoAuthorities.json` +
+    OUTPUTS.join(" and ") +
     (anySkipped ? " (see skipped entries above)" : ""),
 );

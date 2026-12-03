@@ -105,9 +105,23 @@ describe('migrate', () => {
       'document_templates',
       'ropa_records',
       'ropa_personal_data_fields',
+      'dso_map_run',
+      'dso_map_item',
+      'dso_map_result',
     ]) {
       expect(sql).toContain(`CREATE TABLE IF NOT EXISTS ${table}`);
     }
+  });
+
+  test('creates the view the DSO map reads, replacing it on every start', async () => {
+    await migrate();
+
+    const sql = mockQuery.mock.calls[0][0] as string;
+    expect(sql).toContain('CREATE OR REPLACE VIEW dso_map_latest AS');
+    // After the tables it reads.
+    expect(sql.indexOf('VIEW dso_map_latest')).toBeGreaterThan(
+      sql.indexOf('CREATE TABLE IF NOT EXISTS dso_map_result')
+    );
   });
 
   test('is idempotent by construction — every DDL statement is guarded', async () => {

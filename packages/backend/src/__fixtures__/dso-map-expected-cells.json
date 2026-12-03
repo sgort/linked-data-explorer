@@ -1,0 +1,294 @@
+{
+  "_note": "Expected map cells for 'Boom kappen of houtopstand vellen' on prod DSO, derived from LDE production (gm0361, gm0995: screenshots 03-12-2026) and docs/examples/dossier-houtopstandvellen-gm1708.md (2026-09-22). Use as unit-test expectations for the mapCell state function. value = num/den, rounded to 4 decimals.",
+  "cells": {
+    "gm0361": {
+      "name": "Alkmaar",
+      "urn": "nl.imow-gm0361.activiteit.HoutopstandVellen",
+      "legalTraceability": {
+        "state": "scored",
+        "num": 2,
+        "den": 2,
+        "value": 1.0
+      },
+      "ruleSets": {
+        "conclusie": {
+          "identifier": 114585,
+          "sttrVersie": 2,
+          "begindatum": "31-07-2026",
+          "classSplit": {
+            "decisions": {
+              "semantic": 11,
+              "opaqueResolvable": 0,
+              "opaqueDangling": 0
+            },
+            "inputs": {
+              "semantic": 15,
+              "opaqueResolvable": 0,
+              "opaqueDangling": 0
+            }
+          },
+          "cells": {
+            "decisionNaming": {
+              "state": "scored",
+              "num": 11,
+              "den": 11,
+              "value": 1.0
+            },
+            "inputNaming": {
+              "state": "scored",
+              "num": 15,
+              "den": 15,
+              "value": 1.0
+            },
+            "labelCoverage": {
+              "state": "scored",
+              "num": 15,
+              "den": 15,
+              "value": 1.0
+            },
+            "refResolvability": {
+              "state": "none",
+              "num": 0,
+              "den": 0
+            }
+          }
+        },
+        "indieningsvereisten": {
+          "identifier": 115960,
+          "sttrVersie": 2,
+          "begindatum": "28-08-2026",
+          "classSplit": {
+            "decisions": {
+              "semantic": 9,
+              "opaqueResolvable": 0,
+              "opaqueDangling": 0
+            },
+            "inputs": {
+              "semantic": 14,
+              "opaqueResolvable": 0,
+              "opaqueDangling": 0
+            }
+          },
+          "cells": {
+            "decisionNaming": {
+              "state": "scored",
+              "num": 9,
+              "den": 9,
+              "value": 1.0
+            },
+            "inputNaming": {
+              "state": "scored",
+              "num": 14,
+              "den": 14,
+              "value": 1.0
+            },
+            "labelCoverage": {
+              "state": "scored",
+              "num": 9,
+              "den": 14,
+              "value": 0.6429
+            },
+            "refResolvability": {
+              "state": "none",
+              "num": 0,
+              "den": 0
+            }
+          }
+        }
+      }
+    },
+    "gm0995": {
+      "name": "Lelystad",
+      "urn": "nl.imow-gm0995.activiteit.HoutopstandVellen",
+      "legalTraceability": {
+        "state": "scored",
+        "num": 10,
+        "den": 10,
+        "value": 1.0
+      },
+      "ruleSets": {
+        "conclusie": {
+          "identifier": 114233,
+          "sttrVersie": 2,
+          "begindatum": "30-07-2026",
+          "classSplit": {
+            "decisions": {
+              "semantic": 3,
+              "opaqueResolvable": 0,
+              "opaqueDangling": 4
+            },
+            "inputs": {
+              "semantic": 0,
+              "opaqueResolvable": 5,
+              "opaqueDangling": 0
+            }
+          },
+          "cells": {
+            "decisionNaming": {
+              "state": "scored",
+              "num": 3,
+              "den": 7,
+              "value": 0.4286
+            },
+            "inputNaming": {
+              "state": "scored",
+              "num": 0,
+              "den": 5,
+              "value": 0.0
+            },
+            "labelCoverage": {
+              "state": "scored",
+              "num": 5,
+              "den": 5,
+              "value": 1.0
+            },
+            "refResolvability": {
+              "state": "scored",
+              "num": 1,
+              "den": 1,
+              "value": 1.0
+            }
+          }
+        },
+        "indieningsvereisten": {
+          "identifier": 105947,
+          "sttrVersie": 1,
+          "begindatum": "12-12-2025",
+          "classSplit": {
+            "decisions": {
+              "semantic": 1,
+              "opaqueResolvable": 0,
+              "opaqueDangling": 20
+            },
+            "inputs": {
+              "semantic": 0,
+              "opaqueResolvable": 7,
+              "opaqueDangling": 3
+            }
+          },
+          "cells": {
+            "decisionNaming": {
+              "state": "scored",
+              "num": 1,
+              "den": 21,
+              "value": 0.0476
+            },
+            "inputNaming": {
+              "state": "scored",
+              "num": 0,
+              "den": 10,
+              "value": 0.0
+            },
+            "labelCoverage": {
+              "state": "scored",
+              "num": 7,
+              "den": 10,
+              "value": 0.7
+            },
+            "refResolvability": {
+              "state": "none",
+              "num": 0,
+              "den": 0
+            }
+          }
+        }
+      }
+    },
+    "gm1708": {
+      "name": "Steenwijkerland",
+      "urn": "nl.imow-gm1708.activiteit.HoutopstandVellen",
+      "legalTraceability": {
+        "state": "scored",
+        "num": 2,
+        "den": 2,
+        "value": 1.0
+      },
+      "ruleSets": {
+        "conclusie": {
+          "identifier": 116244,
+          "sttrVersie": 2,
+          "begindatum": "08-09-2026",
+          "classSplit": {
+            "decisions": {
+              "semantic": 4,
+              "opaqueResolvable": 0,
+              "opaqueDangling": 0
+            },
+            "inputs": {
+              "semantic": 8,
+              "opaqueResolvable": 0,
+              "opaqueDangling": 0
+            }
+          },
+          "cells": {
+            "decisionNaming": {
+              "state": "scored",
+              "num": 4,
+              "den": 4,
+              "value": 1.0
+            },
+            "inputNaming": {
+              "state": "scored",
+              "num": 8,
+              "den": 8,
+              "value": 1.0
+            },
+            "labelCoverage": {
+              "state": "scored",
+              "num": 8,
+              "den": 8,
+              "value": 1.0
+            },
+            "refResolvability": {
+              "state": "none",
+              "num": 0,
+              "den": 0
+            }
+          }
+        },
+        "indieningsvereisten": {
+          "identifier": 60566,
+          "sttrVersie": 1,
+          "begindatum": "01-01-2024",
+          "classSplit": {
+            "decisions": {
+              "semantic": 2,
+              "opaqueResolvable": 0,
+              "opaqueDangling": 0
+            },
+            "inputs": {
+              "semantic": 6,
+              "opaqueResolvable": 0,
+              "opaqueDangling": 0
+            }
+          },
+          "cells": {
+            "decisionNaming": {
+              "state": "scored",
+              "num": 2,
+              "den": 2,
+              "value": 1.0
+            },
+            "inputNaming": {
+              "state": "scored",
+              "num": 6,
+              "den": 6,
+              "value": 1.0
+            },
+            "labelCoverage": {
+              "state": "scored",
+              "num": 3,
+              "den": 6,
+              "value": 0.5
+            },
+            "refResolvability": {
+              "state": "none",
+              "num": 0,
+              "den": 0
+            }
+          }
+        }
+      }
+    }
+  }
+}
