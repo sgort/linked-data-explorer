@@ -1,7 +1,8 @@
 /**
- * Keeps the nightly DSO map batch within what DSO allows. DSO publishes a limit per
- * API (the lowest is 14 calls per second, for the RTR) and withdraws keys that
- * overload it. The batch uses the same key as the rest of the LDE.
+ * Keeps the nightly DSO map batch within what DSO allows, and repeats a call that
+ * failed. DSO publishes a limit per API (the lowest is 14 calls per second, for the
+ * RTR) and withdraws keys that overload it. The batch uses the same key as the rest
+ * of the LDE.
  *
  * A pace belongs to one run. Calls find it through their async context, so the code
  * between the batch and DSO (dossier.service, ozon.service) needs no knowledge of
@@ -9,6 +10,7 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 
+import { getErrorMessage } from './errors';
 import logger from './logger';
 
 /** Pauses in one run. The refusal after the last one ends it. */
@@ -35,10 +37,16 @@ export interface PaceOptions {
   maxPerSecond: number;
   /** Wait after a refusal, unless DSO asks for a longer one. */
   pauseMs: number;
+  /** Wait before a call that failed for another reason is made once more. */
+  retryMs: number;
   onPause?: () => void;
 }
 
 const current = new AsyncLocalStorage<DsoPace>();
+
+/** A server error or no answer at all. Any other status would be the same again. */
+const mayPass = (error: unknown): boolean =>
+  !(error instanceof DsoHttpError) || error.status >= 500;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -67,15 +75,25 @@ export class DsoPace {
   }
 
   async call<T>(request: () => Promise<T>): Promise<T> {
+    let repeated = false;
     for (;;) {
       await this.turn();
       const pausesBefore = this.pauses;
       try {
         return await request();
       } catch (error) {
-        if (!(error instanceof DsoHttpError) || error.status !== 429) throw error;
-        // Calls that were under way together are refused together: one pause.
-        if (pausesBefore === this.pauses) this.pause(error);
+        if (error instanceof DsoHttpError && error.status === 429) {
+          // Calls that were under way together are refused together: one pause.
+          if (pausesBefore === this.pauses) this.pause(error);
+        } else if (!repeated && mayPass(error)) {
+          repeated = true;
+          logger.warn('[DSO] a call of the batch failed, trying once more', {
+            error: getErrorMessage(error).slice(0, 500),
+          });
+          await sleep(this.options.retryMs);
+        } else {
+          throw error;
+        }
       }
     }
   }
