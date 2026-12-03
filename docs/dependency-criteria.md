@@ -68,7 +68,11 @@ register (see _Adding a dependency_).
 - **Native builds:** a package that compiles (node-gyp, prebuilt binaries)
   ties us to a toolchain and to its maintainer keeping up with Node.
   `libxmljs2` is the case in point: last published June 2025, it pins an old
-  `node-gyp` (#240).
+  `node-gyp` (#240). The root `package.json` therefore overrides `node-gyp`, and
+  since December 2026 its `tar` as well (#378). `node-gyp` 13.1.0 cannot unpack with
+  `tar` 8, so `libxmljs2` **cannot be compiled from source** for now: an install
+  needs its prebuilt binary, which exists for Node 22 and 24. Remove the `tar`
+  override once a `node-gyp` release asks for `tar` 8 itself (nodejs/node-gyp#3396).
 - **Transitive weight:** what it brings with it. Check the "Added" list of the
   lockfile review on the pull request that adds it.
 
