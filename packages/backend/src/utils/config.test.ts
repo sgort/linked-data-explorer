@@ -432,6 +432,11 @@ describe('DSO map batch', () => {
     expect(dsoMap).toMatchObject({ concurrency: 4, role: 'map-runner', clients: ['a', 'b'] });
   });
 
+  test('makes at most 5 calls per second, unless set otherwise', () => {
+    expect(loadConfig({ DSO_MAP_MAX_PER_SECOND: '' }).dsoMap.maxPerSecond).toBe(5);
+    expect(loadConfig({ DSO_MAP_MAX_PER_SECOND: '2' }).dsoMap.maxPerSecond).toBe(2);
+  });
+
   test.each(['0', '-1', 'many'])('a concurrency of %s falls back to 2', (value) => {
     expect(loadConfig({ DSO_MAP_CONCURRENCY: value }).dsoMap.concurrency).toBe(2);
   });

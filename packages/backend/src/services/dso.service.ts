@@ -2,6 +2,7 @@
 
 import { XMLParser } from 'fast-xml-parser';
 import { config } from '../utils/config';
+import { DsoHttpError, paced } from '../utils/dsoPace';
 import { logger } from '../utils/logger';
 import { createTtlCache } from '../utils/ttl-cache';
 
@@ -23,6 +24,12 @@ function getDsoConfig(env: DsoEnv = 'pre') {
   return env === 'prod' ? config.dsoProd : config.dso;
 }
 
+/** Reads Retry-After only on a 429, the one status it is used for. */
+async function httpError(response: Response): Promise<DsoHttpError> {
+  const retryAfter = response.status === 429 ? response.headers.get('Retry-After') : null;
+  return new DsoHttpError(response.status, await response.text(), retryAfter);
+}
+
 export interface DsoFetchInit {
   method?: 'GET' | 'POST';
   body?: unknown;
@@ -36,11 +43,15 @@ export interface DsoFetchInit {
  * Exported so `ozon.service.ts` shares one timeout, key-attachment and error
  * contract with the five original APIs.
  */
-export async function dsoFetch(
+export function dsoFetch(
   url: string,
   env: DsoEnv = 'pre',
   init: DsoFetchInit = {}
 ): Promise<unknown> {
+  return paced(() => dsoFetchOnce(url, env, init));
+}
+
+async function dsoFetchOnce(url: string, env: DsoEnv, init: DsoFetchInit): Promise<unknown> {
   const dsoConfig = getDsoConfig(env);
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), config.dso.timeout);
@@ -62,10 +73,7 @@ export async function dsoFetch(
       signal: controller.signal,
     });
 
-    if (!response.ok) {
-      const body = await response.text();
-      throw new Error(`DSO responded ${response.status}: ${body}`);
-    }
+    if (!response.ok) throw await httpError(response);
 
     return response.json();
   } finally {
@@ -173,17 +181,14 @@ export async function getActiviteitenByOin(
         body: JSON.stringify(body),
         signal: controller.signal,
       });
-      if (!response.ok) {
-        const text = await response.text();
-        throw new Error(`DSO responded ${response.status}: ${text}`);
-      }
+      if (!response.ok) throw await httpError(response);
       return (await response.json()) as Record<string, unknown>;
     } finally {
       clearTimeout(timeoutId);
     }
   };
 
-  const first = await fetchPage(1);
+  const first = await paced(() => fetchPage(1));
   const page = first.page as DsoPageInfo | undefined;
 
   if (!page || page.totalPages <= 1) {
@@ -196,7 +201,7 @@ export async function getActiviteitenByOin(
   // than firing every page at once, at the cost of a worst case around
   // (pages × DSO timeout) rather than one timeout's worth.
   for (let p = 2; p <= lastPage; p++) {
-    pages.push(await fetchPage(p));
+    pages.push(await paced(() => fetchPage(p)));
   }
 
   // Union of every page's _embedded keys, in first-seen order — not just
@@ -475,7 +480,11 @@ export async function getWerkzaamheidDetail(urn: string, env: DsoEnv = 'pre'): P
 // ---------------------------------------------------------------------------
 
 /** Fetch helper that returns raw XML text (used for STTR bestand downloads). */
-async function dsoFetchXml(url: string, env: DsoEnv = 'pre'): Promise<string> {
+function dsoFetchXml(url: string, env: DsoEnv = 'pre'): Promise<string> {
+  return paced(() => dsoFetchXmlOnce(url, env));
+}
+
+async function dsoFetchXmlOnce(url: string, env: DsoEnv): Promise<string> {
   const dsoConfig = getDsoConfig(env);
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), config.dso.timeout);
@@ -484,10 +493,7 @@ async function dsoFetchXml(url: string, env: DsoEnv = 'pre'): Promise<string> {
       headers: { 'x-api-key': dsoConfig.apiKey, Accept: 'application/xml' },
       signal: controller.signal,
     });
-    if (!response.ok) {
-      const body = await response.text();
-      throw new Error(`DSO responded ${response.status}: ${body}`);
-    }
+    if (!response.ok) throw await httpError(response);
     return response.text();
   } finally {
     clearTimeout(timeoutId);

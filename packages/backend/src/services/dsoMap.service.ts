@@ -6,6 +6,9 @@
  * It calls buildDossier and profileDossier as the Quality Profile tab does, so
  * the map and the LDE show the same numbers for one environment and date.
  *
+ * Its calls to DSO are paced (utils/dsoPace.ts). When DSO keeps refusing them, the
+ * run ends as failed, and the site keeps showing the last completed one.
+ *
  * A run works through its `pending` items. A run cut short by a restart keeps
  * them, and starting the same run again the same day goes on where it stopped.
  */
@@ -17,6 +20,7 @@ import {
   DSO_MAP_AUTHORITIES,
   type MapAuthority,
 } from '../utils/dsoMapConfig';
+import { DsoPace, DsoThrottledError } from '../utils/dsoPace';
 import { getErrorMessage } from '../utils/errors';
 import logger from '../utils/logger';
 import { buildDossier, type RuleSet } from './dossier.service';
@@ -63,7 +67,7 @@ async function withRetry<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
-    if (error instanceof TruncatedListError) throw error;
+    if (error instanceof TruncatedListError || error instanceof DsoThrottledError) throw error;
     logger.warn('[DSO map] retrying after a failure', { error: errorText(error) });
     await new Promise((resolve) => setTimeout(resolve, config.dsoMap.retryDelayMs));
     return work();
@@ -135,24 +139,26 @@ async function resolveItem(
 async function processAuthority(
   runId: string,
   datum: string,
+  pace: DsoPace,
   authority: MapAuthority,
   items: MapItem[]
 ): Promise<void> {
+  // An outcome reached while DSO refused calls says nothing about the gemeente.
+  const save = async (item: MapItem, outcome: ItemOutcome) => {
+    pace.assertGoing();
+    await store.saveItem(runId, item, outcome);
+  };
   let activities: ActivityRef[];
   try {
     activities = await withRetry(() => listActivities(authority, datum));
   } catch (error) {
     for (const item of items) {
-      await store.saveItem(runId, item, {
-        status: 'failed',
-        matchCount: null,
-        error: errorText(error),
-      });
+      await save(item, { status: 'failed', matchCount: null, error: errorText(error) });
     }
     return;
   }
   for (const item of items) {
-    await store.saveItem(runId, item, await resolveItem(item, activities, datum));
+    await save(item, await resolveItem(item, activities, datum));
   }
 }
 
@@ -163,20 +169,27 @@ async function processPending(runId: string, datum: string, lock: MapLock): Prom
     items: pending.filter((i) => i.authorityCode === authority.code),
   })).filter(({ items }) => items.length > 0);
 
+  const pace = new DsoPace({
+    maxPerSecond: config.dsoMap.maxPerSecond,
+    pauseMs: config.dsoMap.throttlePauseMs,
+    // Pauses can outlast the time an idle connection is kept. A lock that turns out
+    // to be lost is noticed by the heartbeat before the next gemeente.
+    onPause: () => void lock.heartbeat().catch(() => {}),
+  });
   const worker = async (): Promise<void> => {
     for (let next = queue.shift(); next; next = queue.shift()) {
       try {
         await lock.heartbeat();
-        await processAuthority(runId, datum, next.authority, next.items);
+        await processAuthority(runId, datum, pace, next.authority, next.items);
       } catch (error) {
-        // The database is in trouble, not one gemeente: stop the others too.
+        // The database is in trouble, or DSO refuses calls: stop the others too.
         queue.length = 0;
         throw error;
       }
     }
   };
   const workers = await Promise.allSettled(
-    Array.from({ length: config.dsoMap.concurrency }, worker)
+    Array.from({ length: config.dsoMap.concurrency }, () => pace.use(worker))
   );
   // A lost lock outranks the write error that usually comes with it.
   const errors = workers.flatMap((w) => (w.status === 'rejected' ? [w.reason as unknown] : []));

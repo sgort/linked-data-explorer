@@ -199,8 +199,12 @@ export const config = {
       .filter(Boolean),
     /** Gemeenten worked on at the same time. Small: DSO is a shared service. */
     concurrency: positiveInt(process.env.DSO_MAP_CONCURRENCY, 2),
+    /** Calls per second to all DSO APIs together. Their lowest limit is 14, for the RTR. */
+    maxPerSecond: positiveInt(process.env.DSO_MAP_MAX_PER_SECOND, 5),
     /** Wait before the one retry. */
     retryDelayMs: 5000,
+    /** Wait after DSO answers "too many requests", unless it asks for longer. */
+    throttlePauseMs: 60_000,
   },
 
   edocs: {
