@@ -17,6 +17,7 @@ jest.mock('../utils/amsterdamDate', () => ({ todayInAmsterdam: () => '2026-12-03
 
 import { config } from '../utils/config';
 import { DSO_MAP_AUTHORITIES } from '../utils/dsoMapConfig';
+import { DsoHttpError, paced } from '../utils/dsoPace';
 import { buildDossier } from './dossier.service';
 import { getActiviteitenByOin } from './dso.service';
 import { startRun } from './dsoMap.service';
@@ -74,6 +75,8 @@ beforeEach(() => {
   jest.resetAllMocks();
   config.dsoMap.retryDelayMs = 0;
   config.dsoMap.concurrency = 2;
+  config.dsoMap.maxPerSecond = 1000;
+  config.dsoMap.throttlePauseMs = 0;
   items = [];
   outcomes = {};
   finished = [];
@@ -340,6 +343,65 @@ describe('failures', () => {
     db.finishRun.mockRejectedValue(new Error('db down'));
     await expect(run(['gm0995'])).resolves.toBeDefined();
     expect(lock.release).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('when DSO says there are too many requests', () => {
+  const refuse = () => paced(() => Promise.reject(new DsoHttpError(429, 'slow down')));
+
+  test('the call is made again after a pause, which also keeps the lock alive', async () => {
+    let refused = false;
+    mockDossier.mockImplementation(async (req: { urn: string }) => {
+      await paced(async () => {
+        if (refused) return;
+        refused = true;
+        throw new DsoHttpError(429, 'slow down');
+      });
+      return dossier(req.urn);
+    });
+    await run(['gm0995']);
+    expect(outcomes.gm0995.status).toBe('done');
+    expect(mockDossier).toHaveBeenCalledTimes(1);
+    expect(lock.heartbeat).toHaveBeenCalledTimes(2);
+    expect(finished).toEqual([['run-1', 'completed']]);
+  });
+
+  test('a lock lost during a pause stops the run at the next gemeente', async () => {
+    config.dsoMap.concurrency = 1;
+    lock.heartbeat
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValue(new store.LockLostError('connection terminated'));
+    let refused = false;
+    mockList.mockImplementation(() =>
+      paced(async () => {
+        if (refused) return listing([]);
+        refused = true;
+        throw new DsoHttpError(429, 'slow down');
+      })
+    );
+    await run(['gm0361', 'gm0995']);
+    expect(Object.keys(outcomes)).toHaveLength(1);
+    expect(finished).toEqual([]);
+  });
+
+  test('a run that keeps being refused ends, without a retry or a result', async () => {
+    mockList.mockImplementation(refuse);
+    await run(['gm0361', 'gm0995', 'gm1708', 'gm0014']);
+    expect(mockList).toHaveBeenCalledTimes(2); // one per worker
+    expect(outcomes).toEqual({});
+    expect(finished).toEqual([['run-1', 'failed', expect.stringContaining('HTTP 429')]]);
+    expect(lock.release).toHaveBeenCalledTimes(1);
+  });
+
+  test('a dossier built while DSO refused is not stored as an incomplete one', async () => {
+    // buildDossier notes a failed step and carries on.
+    mockDossier.mockImplementation(async (req: { urn: string }) => {
+      await refuse().catch(() => {});
+      return dossier(req.urn);
+    });
+    await run(['gm0995']);
+    expect(outcomes).toEqual({});
+    expect(finished).toEqual([['run-1', 'failed', expect.stringContaining('HTTP 429')]]);
   });
 });
 

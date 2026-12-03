@@ -42,6 +42,17 @@ seconds.
 A gemeente that fails twice is `failed` for that run and shows its last successful
 result, marked with the date. A run is `failed` only when it could not go on at all.
 
+**Staying within DSO's limits** (`utils/dsoPace.ts`). DSO publishes limits per API: 14
+calls per second for the RTR, 42 for Uitvoeren Gegevens and 200 for Omgevingsdocumenten
+Presenteren. Its [fair use policy](https://developer.omgevingswet.overheid.nl/services/fair-use-policy/)
+allows it to withdraw a key that overloads it, and the batch shares its key with the
+rest of the LDE. So a run starts at most `DSO_MAP_MAX_PER_SECOND` calls per second, to
+all these APIs together. When DSO answers 429, the whole run pauses for a minute, or
+longer if `Retry-After` says so, and makes the call again. At the fourth refusal, or
+when it has to wait more than three minutes, the run ends as `failed` and is not
+resumed. The site then keeps showing the last completed run. Calls the LDE makes for
+its users are not paced.
+
 **Checking the SQL.** Unit tests mock the database. After changing the view or a
 query, run `npm run test:dso-map-smoke` in `packages/backend` against a scratch
 database; the script says how.
@@ -50,12 +61,13 @@ database; the script says how.
 
 Backend App Service, all optional:
 
-| Setting               | Default     | Meaning                                               |
-| --------------------- | ----------- | ----------------------------------------------------- |
-| `DSO_MAP_CONCURRENCY` | `2`         | Gemeenten worked on at the same time                  |
-| `DSO_MAP_ROLE`        | `lde-batch` | Realm role that may start runs                        |
-| `DSO_MAP_CLIENTS`     | `lde-batch` | Keycloak clients whose tokens are accepted for that   |
-| `DSO_API_KEY_PROD`    | —           | Already set on PROD; the batch always asks production |
+| Setting                  | Default     | Meaning                                               |
+| ------------------------ | ----------- | ----------------------------------------------------- |
+| `DSO_MAP_CONCURRENCY`    | `2`         | Gemeenten worked on at the same time                  |
+| `DSO_MAP_MAX_PER_SECOND` | `5`         | Calls per second, to all DSO APIs together            |
+| `DSO_MAP_ROLE`           | `lde-batch` | Realm role that may start runs                        |
+| `DSO_MAP_CLIENTS`        | `lde-batch` | Keycloak clients whose tokens are accepted for that   |
+| `DSO_API_KEY_PROD`       | —           | Already set on PROD; the batch always asks production |
 
 GitHub repository:
 
@@ -92,7 +104,7 @@ lists and one dossier per gemeente that publishes the activity.
    `/v1/dso/map/public/activities` answers with one activity and `"datum": null`.
 2. The Keycloak client, role and GitHub secret above exist.
    `DSO_MAP_NIGHTLY_ENABLED` is **not** set.
-3. `DSO_MAP_CONCURRENCY` is unset, so 2. Only one activity is configured.
+3. `DSO_MAP_CONCURRENCY` and `DSO_MAP_MAX_PER_SECOND` are unset, so 2 and 5. Only one activity is configured.
 4. Pick a quiet moment, outside office hours if possible, and no deploy planned.
 
 **Try three gemeenten first** (about a minute)
@@ -135,10 +147,12 @@ lists and one dossier per gemeente that publishes the activity.
   WHERE run_id = '<run id>' GROUP BY 1 ORDER BY 2 DESC;
   ```
 
-- any 429 among those errors, and whether the LDE itself stayed responsive.
+- any `[DSO] too many requests` in the backend log, and whether the LDE itself stayed
+  responsive.
 
 **After**
 
-9. Decide on `DSO_MAP_CONCURRENCY`, and ask DSO about rate limits for Ozon. The
+9. Decide on `DSO_MAP_CONCURRENCY` and `DSO_MAP_MAX_PER_SECOND`, and tell DSO about
+   the nightly run. Ask whether their limits are per key or for all users. The
    workflow stops watching after 350 minutes, so a run must stay well below that.
 10. Set `DSO_MAP_NIGHTLY_ENABLED` to `true`.

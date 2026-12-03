@@ -31,6 +31,7 @@ jest.mock('../utils/config', () => ({
   default: configMock,
 }));
 
+import { DsoPace } from '../utils/dsoPace';
 import { logger } from '../utils/logger';
 import { clearNamedCaches } from '../utils/ttl-cache';
 import * as dsoService from './dso.service';
@@ -511,6 +512,33 @@ describe('getSttrBestand', () => {
     mockFetch.mockResolvedValue(response({ ok: false, status: 404, text: 'no such regel' }));
 
     await expect(getSttrBestand('tr-1')).rejects.toThrow('DSO responded 404: no such regel');
+  });
+});
+
+describe('a call DSO refuses with 429', () => {
+  const refusal = {
+    ...response({ ok: false, status: 429, text: 'slow down' }),
+    headers: new Headers({ 'Retry-After': '2' }),
+  };
+
+  // The calls the nightly DSO map batch makes; ozon.service goes through dsoFetch.
+  test.each<[string, () => Promise<unknown>]>([
+    ['dsoFetch', () => dsoService.dsoFetch('https://pre.example/x')],
+    ['getActiviteitenByOin', () => getActiviteitenByOin('OIN')],
+    ['getSttrBestand', () => getSttrBestand('tr-1')],
+  ])('%s: fails at once for a user, and is made again in a paced run', async (_name, call) => {
+    mockFetch.mockReset().mockResolvedValue(refusal);
+    await expect(call()).rejects.toMatchObject({
+      message: 'DSO responded 429: slow down',
+      status: 429,
+      retryAfter: '2',
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+
+    mockFetch.mockReset().mockResolvedValueOnce({ ...refusal, headers: new Headers() });
+    mockFetch.mockResolvedValue(response({ json: {}, text: '<sttr/>' }));
+    await new DsoPace({ maxPerSecond: 1000, pauseMs: 0 }).use(call);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 });
 
