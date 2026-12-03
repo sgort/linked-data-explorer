@@ -201,7 +201,7 @@ export const config = {
     concurrency: positiveInt(process.env.DSO_MAP_CONCURRENCY, 2),
     /** Calls per second to all DSO APIs together. Their lowest limit is 14, for the RTR. */
     maxPerSecond: positiveInt(process.env.DSO_MAP_MAX_PER_SECOND, 5),
-    /** Wait before the one retry. */
+    /** Wait before a failed call is made once more. */
     retryDelayMs: 5000,
     /** Wait after DSO answers "too many requests", unless it asks for longer. */
     throttlePauseMs: 60_000,

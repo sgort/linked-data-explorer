@@ -6,8 +6,9 @@
  * It calls buildDossier and profileDossier as the Quality Profile tab does, so
  * the map and the LDE show the same numbers for one environment and date.
  *
- * Its calls to DSO are paced (utils/dsoPace.ts). When DSO keeps refusing them, the
- * run ends as failed, and the site keeps showing the last completed one.
+ * Its calls to DSO are paced, and repeated once when they fail (utils/dsoPace.ts).
+ * When DSO keeps refusing them, the run ends as failed, and the site keeps showing
+ * the last completed one.
  *
  * A run works through its `pending` items. A run cut short by a restart keeps
  * them, and starting the same run again the same day goes on where it stopped.
@@ -20,7 +21,7 @@ import {
   DSO_MAP_AUTHORITIES,
   type MapAuthority,
 } from '../utils/dsoMapConfig';
-import { DsoPace, DsoThrottledError } from '../utils/dsoPace';
+import { DsoPace } from '../utils/dsoPace';
 import { getErrorMessage } from '../utils/errors';
 import logger from '../utils/logger';
 import { buildDossier, type RuleSet } from './dossier.service';
@@ -55,24 +56,10 @@ interface ActivityRef {
   omschrijving?: string;
 }
 
-/** The authority's list was cut off at the page cap. Asking again changes nothing. */
-class TruncatedListError extends Error {}
-
 const errorText = (error: unknown): string => getErrorMessage(error).slice(0, MAX_ERROR_LENGTH);
 
 /** 2026-12-03 -> 03-12-2026, the form the DSO APIs take. */
 const toDsoDate = (iso: string): string => iso.split('-').reverse().join('-');
-
-async function withRetry<T>(work: () => Promise<T>): Promise<T> {
-  try {
-    return await work();
-  } catch (error) {
-    if (error instanceof TruncatedListError || error instanceof DsoThrottledError) throw error;
-    logger.warn('[DSO map] retrying after a failure', { error: errorText(error) });
-    await new Promise((resolve) => setTimeout(resolve, config.dsoMap.retryDelayMs));
-    return work();
-  }
-}
 
 async function listActivities(authority: MapAuthority, datum: string): Promise<ActivityRef[]> {
   const response = (await getActiviteitenByOin(authority.oin, ENV, toDsoDate(datum))) as {
@@ -84,7 +71,7 @@ async function listActivities(authority: MapAuthority, datum: string): Promise<A
   // An absent name may only be called "not published" on a complete list.
   if (total === undefined) throw new Error('The activity list came without a total');
   if (activities.length < total) {
-    throw new TruncatedListError(
+    throw new Error(
       `Only ${activities.length} of ${total} activities were read, so a name cannot be proven absent`
     );
   }
@@ -128,7 +115,7 @@ async function resolveItem(
   if (urns.length === 0) return { status: 'not_published', matchCount: 0 };
   try {
     const results: StoredResult[] = [];
-    for (const urn of urns) results.push(await withRetry(() => profileActivity(urn, datum)));
+    for (const urn of urns) results.push(await profileActivity(urn, datum));
     return { status: urns.length === 1 ? 'done' : 'ambiguous', matchCount: urns.length, results };
   } catch (error) {
     return { status: 'failed', matchCount: urns.length, error: errorText(error) };
@@ -150,7 +137,7 @@ async function processAuthority(
   };
   let activities: ActivityRef[];
   try {
-    activities = await withRetry(() => listActivities(authority, datum));
+    activities = await listActivities(authority, datum);
   } catch (error) {
     for (const item of items) {
       await save(item, { status: 'failed', matchCount: null, error: errorText(error) });
@@ -172,6 +159,7 @@ async function processPending(runId: string, datum: string, lock: MapLock): Prom
   const pace = new DsoPace({
     maxPerSecond: config.dsoMap.maxPerSecond,
     pauseMs: config.dsoMap.throttlePauseMs,
+    retryMs: config.dsoMap.retryDelayMs,
     // Pauses can outlast the time an idle connection is kept. A lock that turns out
     // to be lost is noticed by the heartbeat before the next gemeente.
     onPause: () => void lock.heartbeat().catch(() => {}),

@@ -279,7 +279,7 @@ describe('matching', () => {
 });
 
 describe('failures', () => {
-  test('a list cut off at the page cap proves nothing: failed, without a retry', async () => {
+  test('a list cut off at the page cap proves nothing: failed', async () => {
     mockList.mockResolvedValue(listing([{ urn: 'b', omschrijving: 'x' }], 2400));
     await run(['gm0995']);
     expect(outcomes.gm0995).toEqual({
@@ -296,14 +296,22 @@ describe('failures', () => {
     expect(outcomes.gm0995.status).toBe('failed');
   });
 
-  test('one failed call is retried', async () => {
-    mockList.mockRejectedValueOnce(new Error('timeout'));
-    mockDossier.mockRejectedValueOnce(new Error('timeout'));
+  test('a step that fails once leaves no gap in the dossier', async () => {
+    const step = jest.fn().mockRejectedValueOnce(new DsoHttpError(503, 'niet beschikbaar'));
+    mockDossier.mockImplementation(async (req: { urn: string }) => {
+      // buildDossier notes a failed step and carries on.
+      const failures: { step: string; detail: string }[] = [];
+      await paced(step).catch((e: Error) => failures.push({ step: 'regeling', detail: e.message }));
+      const built = dossier(req.urn);
+      return { ...built, provenance: { ...built.provenance, failures } };
+    });
     await run(['gm0995']);
-    expect(outcomes.gm0995.status).toBe('done');
+    expect(must(outcomes.gm0995.results)[0].failures).toEqual([]);
+    expect(step).toHaveBeenCalledTimes(2);
+    expect(mockDossier).toHaveBeenCalledTimes(1);
   });
 
-  test('a second failure fails that gemeente and no other', async () => {
+  test('a dossier that fails, fails that gemeente and no other', async () => {
     mockDossier.mockImplementation(async (req: { urn: string }) => {
       if (req.urn === urn('gm0995')) throw new Error(`DSO responded 500: ${'x'.repeat(5000)}`);
       return dossier(req.urn);
@@ -314,7 +322,6 @@ describe('failures', () => {
     expect(outcomes.gm0995).toMatchObject({ status: 'failed', matchCount: 1 });
     expect(outcomes.gm0995.error).toMatch(/^DSO responded 500/);
     expect(must(outcomes.gm0995.error).length).toBeLessThanOrEqual(500);
-    expect(mockDossier.mock.calls.filter(([r]) => r.urn === urn('gm0995'))).toHaveLength(2);
     expect(finished).toEqual([['run-1', 'completed']]);
   });
 
@@ -384,7 +391,7 @@ describe('when DSO says there are too many requests', () => {
     expect(finished).toEqual([]);
   });
 
-  test('a run that keeps being refused ends, without a retry or a result', async () => {
+  test('a run that keeps being refused ends without a result', async () => {
     mockList.mockImplementation(refuse);
     await run(['gm0361', 'gm0995', 'gm1708', 'gm0014']);
     expect(mockList).toHaveBeenCalledTimes(2); // one per worker

@@ -537,7 +537,7 @@ describe('a call DSO refuses with 429', () => {
 
     mockFetch.mockReset().mockResolvedValueOnce({ ...refusal, headers: new Headers() });
     mockFetch.mockResolvedValue(response({ json: {}, text: '<sttr/>' }));
-    await new DsoPace({ maxPerSecond: 1000, pauseMs: 0 }).use(call);
+    await new DsoPace({ maxPerSecond: 1000, pauseMs: 0, retryMs: 0 }).use(call);
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 });
