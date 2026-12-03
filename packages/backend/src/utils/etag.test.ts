@@ -1,4 +1,10 @@
-import { computeLastModified, computeNormsEtag, digestRules, DatasetVersionInfo } from './etag';
+import {
+  computeContentEtag,
+  computeLastModified,
+  computeNormsEtag,
+  digestRules,
+  DatasetVersionInfo,
+} from './etag';
 
 describe('computeNormsEtag', () => {
   const dataset = (overrides: Partial<DatasetVersionInfo> = {}): DatasetVersionInfo => ({
@@ -147,5 +153,14 @@ describe('digestRules', () => {
   test('is stable for an empty array', () => {
     expect(digestRules([])).toBe(digestRules([]));
     expect(digestRules([])).toMatch(/^[0-9a-f]{16}$/);
+  });
+});
+
+describe('computeContentEtag', () => {
+  test('is the same strong validator for the same content, and another for other content', () => {
+    const etag = computeContentEtag({ a: 1 });
+    expect(etag).toMatch(/^"[0-9a-f]{16}"$/);
+    expect(computeContentEtag({ a: 1 })).toBe(etag);
+    expect(computeContentEtag({ a: 2 })).not.toBe(etag);
   });
 });

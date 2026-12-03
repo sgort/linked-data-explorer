@@ -1,0 +1,6 @@
+{
+  "$comment": "Activities profiled every night (Q15). Matching is on the activity name (omschrijving), normalised: NFKD, diacritics removed, lower-case, whitespace collapsed (Q4, Q5). Each entry costs one dossier build per matching gemeente per night.",
+  "activities": [
+    { "name": "Boom kappen of houtopstand vellen", "level": "gemeente" }
+  ]
+}

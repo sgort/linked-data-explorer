@@ -5324,6 +5324,417 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /dso/map/public/activities:
+    get:
+      operationId: listDsoMapActivities
+      tags: [Integrations]
+      summary: The activities on the DSO quality map
+      description: >-
+        Public and read-only, with open CORS. The activities profiled every
+        night, matched between authorities on their normalised name.
+      parameters:
+        - $ref: '#/components/parameters/DsoMapLevel'
+      responses:
+        '200':
+          description: The configured activities, each with its latest run.
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+            ETag:
+              $ref: '#/components/headers/ContentEtag'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                additionalProperties: false
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, name, level, datum, counts, stale]
+                      additionalProperties: false
+                      properties:
+                        key:
+                          $ref: '#/components/schemas/DsoMapActivityKey'
+                        name:
+                          type: string
+                          examples: [Boom kappen of houtopstand vellen]
+                        level:
+                          $ref: '#/components/schemas/DsoMapLevel'
+                        datum:
+                          type: [string, 'null']
+                          format: date
+                          description: Date of the latest run; null before the first.
+                        counts:
+                          type: object
+                          description: >-
+                            Authorities per outcome of the latest run. The state
+                            of a map cell depends on the rule set and dimension
+                            as well; `GET /dso/map/public/activities/{key}` has
+                            those.
+                          required: [done, ambiguous, not_published, failed]
+                          additionalProperties: false
+                          properties:
+                            done:
+                              type: integer
+                            ambiguous:
+                              type: integer
+                            not_published:
+                              type: integer
+                            failed:
+                              type: integer
+                        stale:
+                          type: integer
+                          description: Failed authorities that show an earlier run's outcome.
+        '304':
+          $ref: '#/components/responses/DsoMapNotModified'
+        '400':
+          $ref: '#/components/responses/DsoMapInvalidLevel'
+        '500':
+          $ref: '#/components/responses/DsoMapReadFailed'
+        '503':
+          $ref: '#/components/responses/DsoMapNoStorage'
+  /dso/map/public/activities/{key}:
+    get:
+      operationId: getDsoMapActivity
+      tags: [Integrations]
+      summary: One activity's map, a cell per authority, rule set and dimension
+      description: >-
+        Public and read-only, with open CORS. Every cell is one quality
+        dimension of one rule set. There is no overall score: the dimensions
+        and the two rule sets are never summed.
+      parameters:
+        - $ref: '#/components/parameters/DsoMapActivityKey'
+        - $ref: '#/components/parameters/DsoMapLevel'
+      responses:
+        '200':
+          description: The map, one entry per authority a completed run covered.
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+            ETag:
+              $ref: '#/components/headers/ContentEtag'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                additionalProperties: false
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required: [key, name, level, env, datum, authorities]
+                    additionalProperties: false
+                    properties:
+                      key:
+                        $ref: '#/components/schemas/DsoMapActivityKey'
+                      name:
+                        type: string
+                      level:
+                        $ref: '#/components/schemas/DsoMapLevel'
+                      env:
+                        type: [string, 'null']
+                        description: DSO environment; null before the first run.
+                      datum:
+                        type: [string, 'null']
+                        format: date
+                        description: Date of the latest run; null before the first.
+                      authorities:
+                        type: array
+                        items:
+                          type: object
+                          required: [code, name, datum, legalTraceability, ruleSets]
+                          additionalProperties: false
+                          properties:
+                            code:
+                              type: string
+                              examples: [gm0995]
+                            name:
+                              type: string
+                              description: The code again for an authority that has since merged.
+                              examples: [Lelystad]
+                            datum:
+                              type: string
+                              format: date
+                              description: Date of the latest run that covered this authority.
+                            legalTraceability:
+                              $ref: '#/components/schemas/DsoMapCell'
+                            ruleSets:
+                              $ref: '#/components/schemas/DsoMapRuleSetCells'
+        '304':
+          $ref: '#/components/responses/DsoMapNotModified'
+        '400':
+          $ref: '#/components/responses/DsoMapInvalidLevel'
+        '404':
+          description: The activity is not on the map (code NOT_FOUND).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/DsoMapReadFailed'
+        '503':
+          $ref: '#/components/responses/DsoMapNoStorage'
+  /dso/map/public/activities/{key}/authorities/{code}:
+    get:
+      operationId: getDsoMapAuthority
+      tags: [Integrations]
+      summary: One authority's stored quality profile for one activity
+      description: >-
+        Public and read-only, with open CORS. `matches` holds one entry per
+        activity with this name: two or more when `status` is `ambiguous`, none
+        when there is no result to show.
+      parameters:
+        - $ref: '#/components/parameters/DsoMapActivityKey'
+        - name: code
+          in: path
+          required: true
+          description: The authority's code.
+          schema:
+            type: string
+            examples: [gm0995]
+        - $ref: '#/components/parameters/DsoMapLevel'
+      responses:
+        '200':
+          description: The stored profile or profiles.
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+            ETag:
+              $ref: '#/components/headers/ContentEtag'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                additionalProperties: false
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required:
+                      [activity, authority, env, datum, staleSince, status, matchCount, matches]
+                    additionalProperties: false
+                    properties:
+                      activity:
+                        type: object
+                        required: [key, name, level]
+                        additionalProperties: false
+                        properties:
+                          key:
+                            $ref: '#/components/schemas/DsoMapActivityKey'
+                          name:
+                            type: string
+                          level:
+                            $ref: '#/components/schemas/DsoMapLevel'
+                      authority:
+                        type: object
+                        required: [code, name]
+                        additionalProperties: false
+                        properties:
+                          code:
+                            type: string
+                          name:
+                            type: string
+                      env:
+                        type: string
+                      datum:
+                        type: string
+                        format: date
+                        description: Date of the latest run that covered this authority.
+                      staleSince:
+                        type: [string, 'null']
+                        format: date
+                        description: >-
+                          Set when that run failed: the date of the earlier run
+                          `status` and `matches` are from.
+                      status:
+                        type: string
+                        enum: [done, ambiguous, not_published, failed]
+                      matchCount:
+                        type: [integer, 'null']
+                        description: Null when the authority's activities could not be read.
+                      matches:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/DsoMapMatch'
+        '304':
+          $ref: '#/components/responses/DsoMapNotModified'
+        '400':
+          $ref: '#/components/responses/DsoMapInvalidLevel'
+        '404':
+          description: >-
+            The activity is not on the map, or no completed run covered this
+            authority (code NOT_FOUND).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/DsoMapReadFailed'
+        '503':
+          $ref: '#/components/responses/DsoMapNoStorage'
+  /dso/map/runs:
+    post:
+      operationId: startDsoMapRun
+      tags: [Integrations]
+      summary: Start the DSO map batch, or resume one a restart cut short
+      description: >-
+        Profiles the configured activities for every gemeente on production DSO,
+        dated today in Europe/Amsterdam. Answers at once; follow the run with
+        `GET /dso/map/runs/{id}`. The same request on the same day resumes a run
+        that was cut short.
+
+        Needs the realm role `lde-batch` in a token issued to the client
+        `lde-batch` (both configurable), not `lde-author`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                activities:
+                  type: array
+                  minItems: 1
+                  description: Names of configured activities. All of them when omitted.
+                  items:
+                    type: string
+                authorities:
+                  type: array
+                  minItems: 1
+                  description: Gemeente codes. All of them when omitted.
+                  items:
+                    type: string
+                    examples: [gm0995]
+                trigger:
+                  type: string
+                  enum: [manual, schedule]
+                  default: manual
+      responses:
+        '202':
+          description: The run has started.
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                additionalProperties: false
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required: [runId, resumed]
+                    additionalProperties: false
+                    properties:
+                      runId:
+                        type: string
+                        format: uuid
+                      resumed:
+                        type: boolean
+                        description: True when this continues a run that was cut short.
+        '400':
+          description: >-
+            The body is malformed (code MALFORMED_BODY), or names an activity or
+            gemeente that is not on the map (code INVALID_BODY).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/DsoMapForbidden'
+        '409':
+          description: A run is active (code RUN_ACTIVE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: The body is over 10 MB (code PAYLOAD_TOO_LARGE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: The run could not be created (code RUN_START_FAILED).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          $ref: '#/components/responses/DsoMapBatchUnavailable'
+  /dso/map/runs/{id}:
+    get:
+      operationId: getDsoMapRun
+      tags: [Integrations]
+      summary: Status and counts of one DSO map run
+      description: For polling. Needs the same role as starting a run.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The run id `POST /dso/map/runs` answered with.
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The run.
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                additionalProperties: false
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/DsoMapRun'
+        '400':
+          description: The id is not a UUID (code INVALID_PARAM).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/DsoMapForbidden'
+        '404':
+          description: No such run (code NOT_FOUND).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: The run could not be read (code LOOKUP_FAILED).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          $ref: '#/components/responses/DsoMapBatchUnavailable'
   /edocs/status:
     get:
       operationId: getEdocsStatus
@@ -5563,6 +5974,21 @@ paths:
                       instance: '/v1/vendors/dmn/SVB_LeeftijdsInformatie',
                     }
 components:
+  parameters:
+    DsoMapLevel:
+      name: level
+      in: query
+      required: false
+      description: The kind of authority. Only `gemeente` has a map so far.
+      schema:
+        $ref: '#/components/schemas/DsoMapLevel'
+    DsoMapActivityKey:
+      name: key
+      in: path
+      required: true
+      description: The activity's key, from `GET /dso/map/public/activities`.
+      schema:
+        $ref: '#/components/schemas/DsoMapActivityKey'
   securitySchemes:
     bearerAuth:
       type: http
@@ -5572,6 +5998,8 @@ components:
         A Keycloak access token from realm `ronl`, issued to the LDE frontend
         (`linked-data-explorer`), ttl-editor (`ttl-editor`) or, except on PROD,
         the e2e client (`lde-e2e`), carrying the realm role `lde-author` (#163).
+        The `/dso/map/runs` operations take a token of their own instead: client
+        and role `lde-batch`.
         When the realm's signing keys cannot be fetched, a signed-in operation
         answers 503 (code AUTH_UNAVAILABLE) instead of 401.
   responses:
@@ -5596,6 +6024,45 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    DsoMapNotModified:
+      description: Not modified since the conditional request's `ETag`.
+      headers:
+        API-Version:
+          $ref: '#/components/headers/ApiVersion'
+        ETag:
+          $ref: '#/components/headers/ContentEtag'
+    DsoMapInvalidLevel:
+      description: The level has no map (code INVALID_PARAM).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    DsoMapReadFailed:
+      description: The map data could not be read (code LOOKUP_FAILED).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    DsoMapNoStorage:
+      description: This backend has no database (code DB_NOT_CONFIGURED).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    DsoMapForbidden:
+      description: Signed in without the batch role (code FORBIDDEN).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    DsoMapBatchUnavailable:
+      description: >-
+        Sign-in cannot be checked (code AUTH_UNAVAILABLE), or this backend has no
+        database (code DB_NOT_CONFIGURED).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
   headers:
     ApiVersion:
       description: Full release version of the API (/core/version-header).
@@ -5604,6 +6071,11 @@ components:
         type: string
         examples:
           - '2026.09.4'
+    ContentEtag:
+      description: Changes with the content; a matching `If-None-Match` is answered 304.
+      required: true
+      schema:
+        type: string
   schemas:
     Problem:
       type: object
@@ -6911,3 +7383,178 @@ components:
           type: string
         telephone:
           type: string
+    DsoMapLevel:
+      type: string
+      enum: [gemeente]
+      default: gemeente
+    DsoMapActivityKey:
+      type: string
+      description: The normalised activity name, without diacritics, in lower case.
+      examples: [boom kappen of houtopstand vellen]
+    DsoMapCell:
+      type: object
+      description: >-
+        One quality dimension of one rule set, or of the activity for legal
+        traceability. `state` is `scored` when there is a value. Otherwise it
+        says why there is none, and no value is made up: `not_published` (no
+        activity with this name), `ambiguous` (two or more), `failed` (never
+        fetched successfully), `incomplete` (a step this dimension depends on
+        failed), `absent` (the activity has no such rule set), `none` (nothing
+        to measure, `den` is 0).
+      required: [state]
+      additionalProperties: false
+      properties:
+        state:
+          type: string
+          enum: [scored, not_published, ambiguous, failed, incomplete, absent, none]
+        value:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: '`num / den`, rounded to four decimals. Only when scored.'
+        num:
+          type: integer
+        den:
+          type: integer
+        staleSince:
+          type: string
+          format: date
+          description: Set when the latest run failed; the date of the run this cell is from.
+      examples:
+        - { state: scored, value: 0.4286, num: 3, den: 7 }
+    DsoMapDimensionCells:
+      type: object
+      required: [decisionNaming, inputNaming, labelCoverage, refResolvability]
+      additionalProperties: false
+      properties:
+        decisionNaming:
+          $ref: '#/components/schemas/DsoMapCell'
+        inputNaming:
+          $ref: '#/components/schemas/DsoMapCell'
+        labelCoverage:
+          $ref: '#/components/schemas/DsoMapCell'
+        refResolvability:
+          $ref: '#/components/schemas/DsoMapCell'
+    DsoMapRuleSetCells:
+      type: object
+      required: [conclusie, indieningsvereisten]
+      additionalProperties: false
+      properties:
+        conclusie:
+          $ref: '#/components/schemas/DsoMapDimensionCells'
+        indieningsvereisten:
+          $ref: '#/components/schemas/DsoMapDimensionCells'
+    DsoMapRuleSetMeta:
+      type: [object, 'null']
+      description: The rule set in the RTR; null when the activity has none.
+      required: [identifier, sttrVersie, begindatum]
+      additionalProperties: false
+      properties:
+        identifier:
+          type: integer
+          description: Valid in the environment and on the date of the run only.
+          examples: [114233]
+        sttrVersie:
+          type: [integer, 'null']
+        begindatum:
+          type: [string, 'null']
+          description: As the RTR gives it, dd-MM-yyyy.
+          examples: ['30-07-2026']
+    DsoMapMatch:
+      type: object
+      description: One matched activity, as it was profiled.
+      required: [urn, omschrijving, fetchedAt, ruleSets, failures, qualityProfile, cells]
+      additionalProperties: false
+      properties:
+        urn:
+          type: string
+          examples: [nl.imow-gm0995.activiteit.HoutopstandVellen]
+        omschrijving:
+          type: [string, 'null']
+        fetchedAt:
+          type: string
+          format: date-time
+        ruleSets:
+          type: object
+          required: [conclusie, indieningsvereisten]
+          additionalProperties: false
+          properties:
+            conclusie:
+              $ref: '#/components/schemas/DsoMapRuleSetMeta'
+            indieningsvereisten:
+              $ref: '#/components/schemas/DsoMapRuleSetMeta'
+        failures:
+          type: array
+          description: The steps of the dossier that failed, as in its `provenance.failures`.
+          items:
+            type: object
+            required: [step, detail]
+            properties:
+              step:
+                type: string
+              detail:
+                type: string
+        qualityProfile:
+          type: object
+          description: >-
+            The `qualityProfile` of `GET /dso/activiteiten/{urn}/dossier`, with its
+            evidence items.
+        cells:
+          type: object
+          required: [legalTraceability, ruleSets]
+          additionalProperties: false
+          properties:
+            legalTraceability:
+              $ref: '#/components/schemas/DsoMapCell'
+            ruleSets:
+              $ref: '#/components/schemas/DsoMapRuleSetCells'
+    DsoMapRun:
+      type: object
+      required: [runId, env, datum, trigger, status, active, counts, error, startedAt, finishedAt]
+      additionalProperties: false
+      properties:
+        runId:
+          type: string
+          format: uuid
+        env:
+          type: string
+        datum:
+          type: string
+          format: date
+        trigger:
+          type: string
+          enum: [schedule, manual]
+        status:
+          type: string
+          enum: [running, completed, failed]
+          description: >-
+            `completed` means every item was handled, failed ones included;
+            `counts` tells them apart. `failed` means the run itself stopped.
+        active:
+          type: boolean
+          description: >-
+            Whether a process is working on it. False while `running` means the
+            run was cut short; starting it again resumes it.
+        counts:
+          type: object
+          description: Items (authority and activity) per status.
+          additionalProperties: false
+          properties:
+            pending:
+              type: integer
+            done:
+              type: integer
+            not_published:
+              type: integer
+            ambiguous:
+              type: integer
+            failed:
+              type: integer
+        error:
+          type: [string, 'null']
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: [string, 'null']
+          format: date-time
