@@ -51,11 +51,10 @@ import {
 } from '../../services/dsoService';
 import { FormService } from '../../services/formService';
 import { FormSchema } from '../../types';
+import type { DsoDeepLink, DsoTab } from '../../utils/dsoDeepLink';
 import QualityProfileTab from './QualityProfileTab';
 import { Section } from './shared';
 import { NAMING_META, NAMING_ORDER, TONE_TEXT, toneForRatio, TYPERING_META } from './tokens';
-
-type Tab = 'begrippen' | 'werkzaamheden' | 'activiteiten' | 'quality';
 
 // ── Concepts tab ────────────────────────────────────────────────────────────
 
@@ -1677,29 +1676,31 @@ const ActiviteitenTab: React.FC<{
 
 interface DsoExplorerProps {
   env?: DsoEnv;
+  /** Where to start. Only read on mount; `env` is App's to apply. */
+  link?: DsoDeepLink | null;
 }
 
-const DsoExplorer: React.FC<DsoExplorerProps> = ({ env = 'pre' }) => {
-  const [tab, setTab] = useState<Tab>('begrippen');
+const DsoExplorer: React.FC<DsoExplorerProps> = ({ env = 'pre', link }) => {
+  const [tab, setTab] = useState<DsoTab>(link?.tab ?? 'begrippen');
 
   // Selection shared across tabs — see ActiviteitenTab's props. Lifted here so
   // the Quality Profile tab can read the activity selected in Activities
   // without either tab needing to know about the other.
-  const [selectedUrn, setSelectedUrn] = useState<string | null>(null);
-  const [selectedDatum, setSelectedDatum] = useState<string | undefined>(undefined);
-  const [authorityOin, setAuthorityOin] = useState('');
+  const [selectedUrn, setSelectedUrn] = useState<string | null>(link?.urn ?? null);
+  const [selectedDatum, setSelectedDatum] = useState<string | undefined>(link?.datum);
+  const [authorityOin, setAuthorityOin] = useState(link?.authority?.oin ?? '');
   const [selectedName, setSelectedName] = useState<string | undefined>(undefined);
   // Also lifted so it survives ActiviteitenTab remounting on a tab switch —
   // see the comment on ActiviteitenTab's props for why it must track
   // authorityOin rather than reset independently of it.
-  const [level, setLevel] = useState<AuthorityLevel>('gemeente');
+  const [level, setLevel] = useState<AuthorityLevel>(link?.authority?.level ?? 'gemeente');
 
   const handleSelectUrn = useCallback((urn: string | null) => {
     setSelectedUrn(urn);
     if (urn === null) setSelectedName(undefined);
   }, []);
 
-  const tabCls = (t: Tab) =>
+  const tabCls = (t: DsoTab) =>
     `flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
       tab === t
         ? 'border-blue-600 text-blue-700'

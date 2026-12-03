@@ -296,6 +296,12 @@ query parameter (header takes precedence); anything else falls back to `pre`.
 - **Environment selection** is a user setting: `App.tsx` keeps `dsoEnv` in
   `localStorage` under `lde_dso_env` and passes it down. The viewer header shows a
   `pre-production` / `production` badge.
+- **One link opens the viewer on an activity**:
+  `/?view=dso&tab=quality&env=prod&datum=02-12-2026&urn=nl.imow-gm0995.activiteit.HoutopstandVellen`.
+  dso.open-regels.nl uses it (`docs/dso-map.md`). `utils/dsoDeepLink.ts` reads and
+  checks it; whatever is missing or not valid is left out. `App.tsx` applies it once,
+  over the stored view and environment, and removes the query string. Both are then
+  stored, as when the user picks them.
 - **Geo search is not wired up.** `POST /v1/dso/activiteiten/zoek` supports a
   WGS84 point (`geometrie` + `crs=epsg:4326`) and is implemented and tested end to
   end in both the backend and `dsoService.ts`, but no UI calls it — the Activities
