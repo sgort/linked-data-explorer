@@ -731,6 +731,18 @@ describe('extractDmnFromSttr', () => {
     expect(dmn).toContain('<definitions');
   });
 
+  // As in most files of 1 January 2024. The prefix is free in XML.
+  test('handles another prefix than dmn', () => {
+    const dmn = extractDmnFromSttr(
+      '<wrapper><semantic:definitions id="d"><semantic:decision id="dec" />' +
+        '</semantic:definitions><after/></wrapper>'
+    );
+
+    expect(dmn).toMatch(/<semantic:definitions [^>]*id="d">/);
+    expect(dmn).toMatch(/<semantic:decision [^>]*historyTimeToLive/);
+    expect(dmn.endsWith('</semantic:definitions>')).toBe(true);
+  });
+
   test('normalises the extracted DMN so it deploys as handed off', () => {
     const sttr =
       '<wrapper><definitions xmlns="http://www.omg.org/spec/DMN/20180521/MODEL/">' +
@@ -771,6 +783,17 @@ describe('extractFormScaffoldFromSttr', () => {
       components: [],
       type: 'default',
     });
+  });
+
+  test.each(['semantic:', ''])('reads the rules under the DMN prefix "%s"', (prefix) => {
+    const xml = sttr(vraag('uitv__q', '<uitv:vraagTekst>Waarom?</uitv:vraagTekst>'));
+
+    const { components } = extractFormScaffoldFromSttr(
+      xml.replace(/(<\/?)dmn:/g, `$1${prefix}`),
+      'f'
+    );
+
+    expect(components.map((c) => c.label)).toEqual(['Waarom?']);
   });
 
   test('maps a boolean question to a checkbox', () => {

@@ -709,10 +709,10 @@ export function normalizeDmnForOperaton(dmn: string): string {
  * and returns it as a standalone, Operaton-deployable DMN XML string.
  */
 export function extractDmnFromSttr(sttrXml: string): string {
-  // The conclusie STTR wraps a complete DMN 1.2 <definitions> element.
-  // Match including any namespace declarations and closing tag,
-  // handling both prefixed (dmn:definitions) and un-prefixed variants.
-  const match = sttrXml.match(/<(?:dmn:)?definitions[\s\S]*?<\/(?:dmn:)?definitions>/);
+  // The STTR wraps a complete DMN <definitions> element. Match including any
+  // namespace declarations and closing tag, with any prefix or none: DSO has files
+  // with `dmn:` and with `semantic:`.
+  const match = sttrXml.match(/<((?:\w+:)?definitions)\b[\s\S]*?<\/\1>/);
   if (!match) throw new Error('No DMN <definitions> element found in STTR XML');
   return `<?xml version="1.0" encoding="UTF-8"?>\n${normalizeDmnForOperaton(match[0])}`;
 }
@@ -733,9 +733,18 @@ export interface FormScaffold {
   type: 'default';
 }
 
+/** A child of a parsed XML element, whatever its namespace prefix. */
+function childByLocalName(
+  parent: Record<string, unknown> | undefined,
+  name: string
+): Record<string, unknown> | undefined {
+  const key = Object.keys(parent ?? {}).find((k) => k === name || k.endsWith(`:${name}`));
+  return key ? (parent?.[key] as Record<string, unknown>) : undefined;
+}
+
 /**
  * Parses an indieningsvereisten STTR and generates a best-effort form-js field
- * scaffold from the uitv:uitvoeringsregels questionnaire in dmn:extensionElements.
+ * scaffold from the uitv:uitvoeringsregels questionnaire in the DMN's extensionElements.
  */
 export function extractFormScaffoldFromSttr(sttrXml: string, formId: string): FormScaffold {
   const parser = new XMLParser({
@@ -746,9 +755,9 @@ export function extractFormScaffoldFromSttr(sttrXml: string, formId: string): Fo
 
   const parsed = parser.parse(sttrXml);
 
-  const defs = parsed?.['dmn:definitions'] ?? parsed?.['definitions'] ?? {};
-  const ext = defs?.['dmn:extensionElements'] ?? {};
-  const regels: unknown[] = ext?.['uitv:uitvoeringsregels']?.['uitv:uitvoeringsregel'] ?? [];
+  const ext = childByLocalName(childByLocalName(parsed, 'definitions'), 'extensionElements');
+  const uitvoeringsregels = ext?.['uitv:uitvoeringsregels'] as Record<string, unknown> | undefined;
+  const regels = (uitvoeringsregels?.['uitv:uitvoeringsregel'] as unknown[] | undefined) ?? [];
 
   const components: FormScaffoldField[] = [];
 
