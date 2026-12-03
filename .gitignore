@@ -42,6 +42,8 @@ coverage
 # *.js rule above would leave both files behind (#96).
 !packages/frontend/tailwind.config.js
 !packages/frontend/postcss.config.js
+!packages/dso-map-site/tailwind.config.js
+!packages/dso-map-site/eslint.config.js
 
 # But keep the source JSON
 !testData.json

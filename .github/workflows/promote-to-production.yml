@@ -56,6 +56,7 @@ jobs:
       backend: ${{ steps.targets.outputs.backend }}
       frontend: ${{ steps.targets.outputs.frontend }}
       ropa_site: ${{ steps.targets.outputs.ropa_site }}
+      dso_map_site: ${{ steps.targets.outputs.dso_map_site }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -109,6 +110,7 @@ jobs:
           BACKEND: ${{ steps.targets.outputs.backend }}
           FRONTEND: ${{ steps.targets.outputs.frontend }}
           ROPA_SITE: ${{ steps.targets.outputs.ropa_site }}
+          DSO_MAP_SITE: ${{ steps.targets.outputs.dso_map_site }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: |
           {
@@ -117,16 +119,17 @@ jobs:
             echo "| Backend (backend.linkeddata.open-regels.nl) | $BACKEND |"
             echo "| Frontend (linkeddata.open-regels.nl) | $FRONTEND |"
             echo "| ROPA site | $ROPA_SITE |"
+            echo "| DSO map site (dso.open-regels.nl) | $DSO_MAP_SITE |"
             if [ "$DRY_RUN" = "true" ]; then
               echo
               echo "**Dry run -- nothing above is deployed.** Everything up to the call"
-              echo "was exercised: the range, the decision script and its test, the three"
+              echo "was exercised: the range, the decision script and its test, the four"
               echo "workflow references and their secrets. Re-dispatch with \`dry_run\`"
               echo "unticked to deploy."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # -- Two things that hold for all three calls below -----------------------
+  # -- Two things that hold for all four calls below ------------------------
   #
   # `$/` rather than `./`. GitHub's self-repository syntax (July 2026) resolves
   # against THIS repository at this commit; the workspace-relative `./` form
@@ -134,7 +137,7 @@ jobs:
   # earlier step wrote there. zizmor's self-repository audit flags the latter.
   #
   # `dry_run` is how this workflow gets proven without promoting anything. The
-  # three calls are resolved when the run is PARSED, before any job starts, so
+  # four calls are resolved when the run is PARSED, before any job starts, so
   # a dry run still fails loudly on a bad reference, a missing secret or an
   # unsatisfiable `needs` graph -- it just deploys nothing. It defaults to true
   # so a manual dispatch errs towards saying what it would do.
@@ -158,7 +161,7 @@ jobs:
     secrets:
       AZURE_WEBAPP_PUBLISH_PROFILE_PROD: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE_PROD }}
 
-  # -- Then the two sites, together -----------------------------------------
+  # -- Then the sites, together ---------------------------------------------
   #
   # They do not depend on each other, only on the backend, so they run in
   # parallel -- the promotion is no slower than it was, only ordered.
@@ -194,3 +197,14 @@ jobs:
     uses: $/.github/workflows/azure-ropa-site-prod.yml
     secrets:
       AZURE_STATIC_WEB_APPS_API_TOKEN_ROPA_PROD: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_ROPA_PROD }}
+
+  dso_map_site:
+    name: dso-map-site
+    needs: [changes, backend]
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.dry_run != true) && contains(fromJSON('["success","skipped"]'), needs.backend.result) && (needs.changes.result != 'success' || needs.changes.outputs.dso_map_site == 'true') }}
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: $/.github/workflows/azure-dso-map-site-prod.yml
+    secrets:
+      AZURE_STATIC_WEB_APPS_API_TOKEN_DSO_MAP_PROD: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_DSO_MAP_PROD }}

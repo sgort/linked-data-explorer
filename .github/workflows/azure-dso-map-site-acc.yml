@@ -1,0 +1,159 @@
+name: Deploy DSO map site to Acceptance
+
+on:
+  push:
+    branches:
+      - acc
+    paths:
+      - 'packages/dso-map-site/**'
+      - '.github/workflows/azure-dso-map-site-acc.yml'
+      - 'package-lock.json'
+      - 'package.json'
+      - '.nvmrc'
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    branches:
+      - acc
+    # No path filter here, deliberately: see the `changes` job. Filtering the
+    # trigger would leave this workflow's required check unreported.
+
+# Serialise deployments to one environment. Keyed on the pull-request
+# NUMBER rather than the ref: keyed on github.ref alone, the
+# pull_request(closed) teardown and the push deploy that a merge fires
+# simultaneously land in one group and cancel each other at random.
+# Learned in ronl-business-api on 2026-08-29.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# Default to read-only; jobs opt into more only where required.
+permissions:
+  contents: read
+
+jobs:
+  # Which files did this pull request change? The path filter used to sit on the
+  # pull_request trigger, and a workflow its trigger filters out never starts, so
+  # it reports no check at all. A required check that never reports waits
+  # forever, and a pull request that does not touch these paths could never
+  # merge. A job skipped by its own `if:` reports success instead. So the filter
+  # lives here, and the jobs below are skipped rather than never started, which
+  # is what lets their checks be required (#119).
+  #
+  # Fail-safe: the jobs below run when this job did NOT succeed, not only when it
+  # says "relevant". An API failure here means a full build, never a free pass.
+  # push keeps its trigger filter; nothing is required on a push.
+  changes:
+    permissions:
+      pull-requests: read
+    runs-on: ubuntu-24.04
+    outputs:
+      relevant: ${{ steps.filter.outputs.relevant }}
+    steps:
+      - name: Match the changed files against this workflow's paths
+        id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          # The paths under push: above, as one regular expression. Keep the two in step.
+          PATTERN: '^(packages/dso-map-site/|\.github/workflows/azure-dso-map-site-acc\.yml$|package-lock\.json$|package\.json$|\.nvmrc$)'
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Renames count under both names, as GitHub's own path filter does.
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)')
+          if printf '%s\n' "$files" | grep -qE "$PATTERN"; then relevant=true; else relevant=false; fi
+          echo "relevant=$relevant" >> "$GITHUB_OUTPUT"
+          echo "Changed files relevant to this workflow: $relevant"
+
+  build_and_deploy_job:
+    needs: changes
+    permissions:
+      contents: read
+      pull-requests: write
+    if: ${{ !cancelled() && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.action != 'closed')) && (needs.changes.result != 'success' || needs.changes.outputs.relevant == 'true') }}
+    runs-on: ubuntu-24.04
+    # Unique across workflows: required checks are matched by job name, and
+    # two jobs called "Build and Deploy Job" could not be told apart (#119).
+    name: Build and Deploy DSO Map Site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+          lfs: false
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: "npm"
+      # From the workspace root, since the only lockfile is there.
+      - name: Install dependencies
+        run: npm ci
+      - name: Run linter
+        run: npm run lint --workspace=packages/dso-map-site
+      - name: Check formatting
+        run: npm run check-format --workspace=packages/dso-map-site
+      - name: Typecheck
+        run: npm run typecheck --workspace=packages/dso-map-site
+      - name: Unit tests
+        run: npm test --workspace=packages/dso-map-site
+      # Built here and uploaded as it is, never by Azure's builder, for the
+      # reason given in azure-frontend-acc.yml (#119).
+      - name: Build
+        working-directory: packages/dso-map-site
+        run: |
+          npm run build
+          for f in index.html staticwebapp.config.json; do
+            test -s "dist/$f" || { echo "::error::dist/$f not found after build"; exit 1; }
+          done
+          ls dist/data/gemeenten-*.geojson
+      # The Static Web App is created by hand and its token added afterwards.
+      # Until then everything above still runs, and nothing is deployed.
+      - name: Is there a Static Web App to deploy to?
+        id: target
+        env:
+          TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_DSO_MAP_ACC }}
+        run: |
+          if [ -n "$TOKEN" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::AZURE_STATIC_WEB_APPS_API_TOKEN_DSO_MAP_ACC is not set, so the site was built but NOT deployed"
+          fi
+      - name: Deploy
+        if: steps.target.outputs.ready == 'true'
+        uses: Azure/static-web-apps-deploy@4d27395796ac319302594769cfe812bd207490b1 # v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_DSO_MAP_ACC }}
+          repo_token: ${{ secrets.GITHUB_TOKEN }} # Used for Github integrations (i.e. PR comments)
+          action: "upload"
+          # With skip_app_build, app_location is the built output itself.
+          app_location: "/packages/dso-map-site/dist"
+          api_location: ""
+          output_location: ""
+          skip_app_build: true
+
+  close_pull_request_job:
+    needs: changes
+    permissions: {}
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' && github.event.action == 'closed') && (needs.changes.result != 'success' || needs.changes.outputs.relevant == 'true') }}
+    runs-on: ubuntu-24.04
+    name: Close Pull Request Job
+    steps:
+      - name: Is there a Static Web App?
+        id: target
+        env:
+          TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_DSO_MAP_ACC }}
+        run: |
+          if [ -n "$TOKEN" ]; then ready=true; else ready=false; fi
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+      - name: Close Pull Request
+        if: steps.target.outputs.ready == 'true'
+        uses: Azure/static-web-apps-deploy@4d27395796ac319302594769cfe812bd207490b1 # v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_DSO_MAP_ACC }}
+          action: "close"

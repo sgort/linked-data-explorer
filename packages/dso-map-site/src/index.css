@@ -1,0 +1,14 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* Tailwind's `flex` would otherwise win from the hidden attribute. */
+  [hidden] {
+    display: none !important;
+  }
+
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-blue-600;
+  }
+}

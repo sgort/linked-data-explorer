@@ -134,6 +134,271 @@
       },
       "outcome": "keep",
       "status": "assessed"
+    },
+    {
+      "name": "ol",
+      "manifest": "packages/dso-map-site",
+      "field": "dependencies",
+      "added": { "date": "2026-12-03", "pr": 380 },
+      "assessed": { "date": "2026-12-03", "version": "10.11.0" },
+      "criteria": {
+        "maintained": { "holds": true },
+        "maintainers": { "holds": true },
+        "licence": { "holds": true },
+        "releasePolicy": {
+          "holds": true,
+          "why": "Semver with release notes and upgrade notes per release, and npm provenance. There is no SECURITY.md, and no security advisory has been published in the repository."
+        },
+        "footprint": {
+          "holds": true,
+          "why": "No install script. It brings 22 packages, mostly geotiff and zarrita for raster formats we never import; Vite leaves them out, and the whole site is 94 kB gzipped."
+        },
+        "needed": {
+          "holds": true,
+          "why": "It draws the 342 gemeente polygons with fills, patterns, zoom and hit detection (src/map.ts). The design chose OpenLayers (Q21), and nothing in the tree draws maps."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
+    },
+    {
+      "name": "vite",
+      "manifest": "packages/dso-map-site",
+      "field": "devDependencies",
+      "added": { "date": "2026-12-03", "pr": 380 },
+      "assessed": { "date": "2026-12-03", "version": "6.4.6" },
+      "criteria": {
+        "maintained": { "holds": true },
+        "maintainers": { "holds": true },
+        "licence": { "holds": true },
+        "releasePolicy": {
+          "holds": true,
+          "why": "Semver and npm provenance. Version 6 is the major the LDE frontend runs, not the newest (8); the two workspaces move together so the tree keeps one copy."
+        },
+        "footprint": {
+          "holds": false,
+          "why": "esbuild has a postinstall that checks its own binary, and fsevents is macOS only; both are in the tree already through the frontend, at the same versions."
+        },
+        "needed": {
+          "holds": true,
+          "why": "It builds and serves the site, as it does the LDE frontend; OpenLayers is published as ES modules and needs a bundler to be shipped without its unused parts."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
+    },
+    {
+      "name": "vitest",
+      "manifest": "packages/dso-map-site",
+      "field": "devDependencies",
+      "added": { "date": "2026-12-03", "pr": 380 },
+      "assessed": { "date": "2026-12-03", "version": "4.1.12" },
+      "criteria": {
+        "maintained": { "holds": true },
+        "maintainers": { "holds": true },
+        "licence": { "holds": true },
+        "releasePolicy": {
+          "holds": true,
+          "why": "Semver and npm provenance. Version 4 is the major the LDE frontend runs, not the newest (5); the two workspaces move together so the tree keeps one copy."
+        },
+        "footprint": {
+          "holds": false,
+          "why": "Through vite it pulls in esbuild, which has a postinstall, and fsevents is macOS only; nothing that the frontend does not already install."
+        },
+        "needed": {
+          "holds": true,
+          "why": "It runs the site's unit tests, and reads the same vite.config.ts as the build; the LDE frontend uses it too."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
+    },
+    {
+      "name": "@vitest/coverage-v8",
+      "manifest": "packages/dso-map-site",
+      "field": "devDependencies",
+      "added": { "date": "2026-12-03", "pr": 380 },
+      "assessed": { "date": "2026-12-03", "version": "4.1.12" },
+      "criteria": {
+        "maintained": { "holds": true },
+        "maintainers": { "holds": true },
+        "licence": { "holds": true },
+        "releasePolicy": {
+          "holds": true,
+          "why": "Released in step with vitest, always at the same version, with npm provenance."
+        },
+        "footprint": { "holds": true },
+        "needed": {
+          "holds": true,
+          "why": "It measures the branch coverage behind the 80% floor per file, which the site has in common with the frontend and the backend."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
+    },
+    {
+      "name": "jsdom",
+      "manifest": "packages/dso-map-site",
+      "field": "devDependencies",
+      "added": { "date": "2026-12-03", "pr": 380 },
+      "assessed": { "date": "2026-12-03", "version": "29.1.1" },
+      "criteria": {
+        "maintained": { "holds": true },
+        "maintainers": { "holds": true },
+        "licence": { "holds": true },
+        "releasePolicy": {
+          "holds": true,
+          "why": "Semver and npm provenance. Version 29 is the major the LDE frontend runs, not the newest (31); the two workspaces move together so the tree keeps one copy."
+        },
+        "footprint": { "holds": true },
+        "needed": {
+          "holds": true,
+          "why": "The tests drive the real page (pickers, table, panel, focus, URL) in it, which needs a DOM without a browser."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
+    },
+    {
+      "name": "typescript",
+      "manifest": "packages/dso-map-site",
+      "field": "devDependencies",
+      "added": { "date": "2026-12-03", "pr": 380 },
+      "assessed": { "date": "2026-12-03", "version": "5.9.3" },
+      "criteria": {
+        "maintained": { "holds": true },
+        "maintainers": { "holds": true },
+        "licence": { "holds": true },
+        "releasePolicy": {
+          "holds": false,
+          "why": "It does not follow semver: a minor may add type errors, so it is pinned to the minor with a tilde, as in the frontend. 5.9.3 has no npm provenance."
+        },
+        "footprint": { "holds": true },
+        "needed": {
+          "holds": true,
+          "why": "The site is written in TypeScript, and this is what type-checks it (npm run typecheck); Vite only strips the types."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
+    },
+    {
+      "name": "eslint",
+      "manifest": "packages/dso-map-site",
+      "field": "devDependencies",
+      "added": { "date": "2026-12-03", "pr": 380 },
+      "assessed": { "date": "2026-12-03", "version": "10.15.0" },
+      "criteria": {
+        "maintained": { "holds": true },
+        "maintainers": { "holds": true },
+        "licence": { "holds": true },
+        "releasePolicy": {
+          "holds": true,
+          "why": "Semver with a published support policy. Version 10, because 9 is deprecated and a new package should not start on it. 10.15.0 has no npm provenance."
+        },
+        "footprint": { "holds": true },
+        "needed": {
+          "holds": true,
+          "why": "It lints the site in CI and in the pre-push hook. The other two workspaces still run version 9, so the tree holds both until they move."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
+    },
+    {
+      "name": "@eslint/js",
+      "manifest": "packages/dso-map-site",
+      "field": "devDependencies",
+      "added": { "date": "2026-12-03", "pr": 380 },
+      "assessed": { "date": "2026-12-03", "version": "10.0.1" },
+      "criteria": {
+        "maintained": { "holds": true },
+        "maintainers": { "holds": true },
+        "licence": { "holds": true },
+        "releasePolicy": {
+          "holds": true,
+          "why": "Part of the ESLint repository and released with its majors, under the same support policy."
+        },
+        "footprint": { "holds": true },
+        "needed": {
+          "holds": true,
+          "why": "It holds ESLint's own recommended rules, which eslint.config.js imports; since version 9 they are no longer part of the eslint package."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
+    },
+    {
+      "name": "typescript-eslint",
+      "manifest": "packages/dso-map-site",
+      "field": "devDependencies",
+      "added": { "date": "2026-12-03", "pr": 380 },
+      "assessed": { "date": "2026-12-03", "version": "8.72.2" },
+      "criteria": {
+        "maintained": { "holds": true },
+        "maintainers": { "holds": true },
+        "licence": { "holds": true },
+        "releasePolicy": {
+          "holds": true,
+          "why": "Semver with frequent releases and npm provenance. It supports ESLint 8, 9 and 10, so one copy serves all three workspaces."
+        },
+        "footprint": { "holds": true },
+        "needed": {
+          "holds": true,
+          "why": "ESLint cannot parse TypeScript on its own; this is the parser and the recommended rules for it."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
+    },
+    {
+      "name": "prettier",
+      "manifest": "packages/dso-map-site",
+      "field": "devDependencies",
+      "added": { "date": "2026-12-03", "pr": 380 },
+      "assessed": { "date": "2026-12-03", "version": "3.10.1" },
+      "criteria": {
+        "maintained": { "holds": true },
+        "maintainers": { "holds": true },
+        "licence": { "holds": true },
+        "releasePolicy": {
+          "holds": true,
+          "why": "Semver with a changelog per release; formatting may change in a minor, which check-format then reports. 3.10.1 has no npm provenance."
+        },
+        "footprint": { "holds": true },
+        "needed": {
+          "holds": true,
+          "why": "It formats the site with the same settings as the frontend and the backend, and CI fails on a difference."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
+    },
+    {
+      "name": "tailwindcss",
+      "manifest": "packages/dso-map-site",
+      "field": "devDependencies",
+      "added": { "date": "2026-12-03", "pr": 380 },
+      "assessed": { "date": "2026-12-03", "version": "3.4.19" },
+      "criteria": {
+        "maintained": { "holds": true },
+        "maintainers": { "holds": true },
+        "licence": { "holds": true },
+        "releasePolicy": {
+          "holds": true,
+          "why": "Semver and npm provenance. Version 3 is the major the LDE frontend runs, not the newest (4); the two workspaces move together so the tree keeps one copy."
+        },
+        "footprint": {
+          "holds": false,
+          "why": "Through chokidar it lists fsevents, which has an install script; fsevents is macOS only, and it is in the tree already through the frontend."
+        },
+        "needed": {
+          "holds": true,
+          "why": "The design asks for the look of the LDE (Q20), which is built with Tailwind; it runs at build time only and ships nothing but the CSS that is used."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
     }
   ],
   "cooldownOverrides": []

@@ -35,7 +35,7 @@ function expect(label, files, expected) {
   checks.push([label, ok]);
 }
 
-const NONE = { backend: false, frontend: false, ropa_site: false };
+const NONE = { backend: false, frontend: false, ropa_site: false, dso_map_site: false };
 
 // --- Regression: importing must not throw when process.argv[1] is absent ---
 //
@@ -69,6 +69,12 @@ expect('a ropa-site change needs the ropa site only', ['packages/ropa-site/index
   ropa_site: true,
 });
 
+expect(
+  'a dso-map-site change needs the DSO map site only',
+  ['packages/dso-map-site/src/app.ts'],
+  { ...NONE, dso_map_site: true },
+);
+
 // The release commit. packages/frontend/src/changelog.json is where every
 // release lands, so a release that changes nothing else still redeploys the
 // frontend -- and only the frontend.
@@ -81,21 +87,23 @@ expect(
 // --- The shared roots ----------------------------------------------------
 
 expect(
-  'the root manifest needs backend and frontend, not the ropa site',
+  'the root manifest needs everything that is built, not the ropa site',
   ['package.json'],
-  { backend: true, frontend: true, ropa_site: false },
+  { backend: true, frontend: true, ropa_site: false, dso_map_site: true },
 );
 
-expect('the lockfile needs backend and frontend', ['package-lock.json'], {
+expect('the lockfile needs everything that is built', ['package-lock.json'], {
   backend: true,
   frontend: true,
   ropa_site: false,
+  dso_map_site: true,
 });
 
-expect('.nvmrc needs backend and frontend', ['.nvmrc'], {
+expect('.nvmrc needs everything that is built', ['.nvmrc'], {
   backend: true,
   frontend: true,
   ropa_site: false,
+  dso_map_site: true,
 });
 
 // --- Anchoring -----------------------------------------------------------
@@ -146,10 +154,11 @@ expect('a docs-only promotion deploys nothing', ['README.md', 'docs/ci-posture-a
 
 expect('no changed files at all deploys nothing', [], NONE);
 
-expect('one commit can need all three', ['.nvmrc', 'packages/ropa-site/index.html'], {
+expect('one commit can need them all', ['.nvmrc', 'packages/ropa-site/index.html'], {
   backend: true,
   frontend: true,
   ropa_site: true,
+  dso_map_site: true,
 });
 
 checks.push([
@@ -160,7 +169,7 @@ checks.push([
 
 // --- Drift guard ---------------------------------------------------------
 //
-// The two SITE workflows still carry these paths on their `pull_request`
+// The SITE workflows still carry these paths on their `pull_request`
 // trigger (the production preview, decided in #210). Those filters and the
 // patterns above must agree, or a promotion will preview a site it then
 // declines to deploy. This check is the only thing that notices.
@@ -168,6 +177,7 @@ checks.push([
   const SITES = [
     ['frontend', '.github/workflows/azure-frontend-production.yml'],
     ['ropa_site', '.github/workflows/azure-ropa-site-prod.yml'],
+    ['dso_map_site', '.github/workflows/azure-dso-map-site-prod.yml'],
   ];
   for (const [target, workflow] of SITES) {
     const src = readFileSync(new URL(`../${workflow}`, import.meta.url), 'utf8');

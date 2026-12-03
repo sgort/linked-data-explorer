@@ -1,6 +1,6 @@
 # DSO quality map: the nightly batch
 
-The backend half of **dso.open-regels.nl**, a public map of all 342 gemeenten
+The backend of **dso.open-regels.nl** (`packages/dso-map-site`), a public map of all 342 gemeenten
 coloured by the quality profile of one DSO activity at a time. A nightly batch
 stores the profiles in the LDE database; a static site reads them. DSO is never
 called while somebody looks at the map.
@@ -20,6 +20,7 @@ The profile itself is described in
 | Tables and view     | `dso_map_run`, `dso_map_item`, `dso_map_result`, `dso_map_latest` |
 | Public reads        | `GET /v1/dso/map/public/activities…`                              |
 | Start and follow    | `POST /v1/dso/map/runs`, `GET /v1/dso/map/runs/{id}`              |
+| Site                | `packages/dso-map-site`, see its README                           |
 | Clock               | `.github/workflows/dso-map-nightly.yml`                           |
 
 `dso-authorities.json` is the frontend's `dsoAuthorities.json`, copied because the
@@ -64,13 +65,17 @@ GitHub repository:
 | Variable | `DSO_MAP_CLIENT_ID`       | Only when the client is not called `lde-batch` |
 | Variable | `DSO_MAP_NIGHTLY_ENABLED` | `true` turns the schedule on; set it last      |
 
-Keycloak, realm `ronl`, production:
+Keycloak, realm `ronl`, production. `scripts/keycloak-add-dso-map-client.sh` in
+`ronl-business-api` creates all of it and prints the client secret:
 
 - realm role `lde-batch`;
 - confidential client `lde-batch`: service accounts on, standard flow and direct
   access grants off;
-- the role `lde-batch` assigned to the client's service account. The token must
-  carry it in `realm_access.roles`, which the default `roles` client scope does.
+- the role `lde-batch` assigned to the client's service account;
+- a mapper on the client itself, type _User Realm Role_, claim name
+  `realm_access.roles`, multivalued, added to the access token. The LDE's other
+  clients have the same one: the realm import defines its own client scopes, so
+  the built-in `roles` scope cannot be counted on.
 
 A person's `lde-author` token does not start runs, and the batch's token does not
 open any author route.
