@@ -50,6 +50,17 @@ The top of the page says which build it is: host, LDE release, commit and run nu
 The release comes from the root `package.json`, since this package stays at `0.0.0`. The
 deploy workflows pass the commit and the run; without them it says _local build_.
 
+## Social card
+
+What a shared link looks like. `og/og-prod.html` and `og/og-acc.html` hold the title and
+the tags, `public/og-*.png` the images. `DSO_SITE_ENV` (`prod` or `acc`, default `prod`)
+picks the set at build time, since crawlers run no JavaScript. Both workflows check that
+the built page names the image on their own host. Acceptance, and with it every
+pull-request preview, is `noindex`.
+
+The images are exports of a design: replace them, do not edit them. The map on them is an
+illustration, not results.
+
 ## Local development
 
 ```bash
