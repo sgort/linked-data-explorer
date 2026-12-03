@@ -1,5 +1,6 @@
 /** The page: loads the data, keeps the state in the URL, and redraws what changed. */
 import type { Activity, ActivityMap, Api } from './api';
+import type { BuildInfo } from './buildInfo';
 import { fill, h } from './dom';
 import { legend, type Swatch } from './legend';
 import {
@@ -39,6 +40,9 @@ export interface MapEvents {
 export interface Dependencies {
   api: Api;
   lde: string;
+  /** Where this page is served, with the port if there is one. */
+  host: string;
+  build: BuildInfo;
   boundaryYear: number;
   loadBoundaries: () => Promise<Boundaries>;
   createMap: (target: HTMLElement, boundaries: Boundaries, on: MapEvents) => MapView;
@@ -113,7 +117,14 @@ export async function startApp(root: HTMLElement, deps: Dependencies): Promise<v
     class: 'rounded bg-green-100 px-2 py-0.5 text-[11px] font-medium text-green-700',
     hidden: true,
   });
-  const runDate = h('span', { class: 'ml-auto text-xs text-slate-500' });
+  const runDate = h('span');
+  const build = h(
+    'span',
+    { id: 'build', class: 'font-mono text-[11px]' },
+    h('a', { href: '/', class: 'text-blue-700 underline' }, deps.host),
+    ` · v${deps.build.version} · `,
+    h('span', { title: deps.build.sha || null }, deps.build.label)
+  );
   const pickers = h('div', { class: 'flex flex-wrap items-end gap-4' });
   const results = h('ul', {
     id: 'zoekresultaten',
@@ -185,7 +196,14 @@ export async function startApp(root: HTMLElement, deps: Dependencies): Promise<v
         { class: 'text-xs text-slate-500' },
         'Hoe leesbaar zijn de toepasbare regels per gemeente?'
       ),
-      runDate
+      h(
+        'div',
+        {
+          class: 'ml-auto flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-slate-500',
+        },
+        runDate,
+        build
+      )
     ),
     h(
       'div',

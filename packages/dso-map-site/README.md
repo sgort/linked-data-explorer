@@ -44,6 +44,12 @@ The host name decides, as in `packages/ropa-site`:
 
 A pull-request preview has an `azurestaticapps.net` host, so it reads production.
 
+## Which build
+
+The top of the page says which build it is: host, LDE release, commit and run number.
+The release comes from the root `package.json`, since this package stays at `0.0.0`. The
+deploy workflows pass the commit and the run; without them it says _local build_.
+
 ## Local development
 
 ```bash

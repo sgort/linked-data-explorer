@@ -2,6 +2,7 @@ import './index.css';
 
 import { createApi, ldeFor } from './api';
 import { startApp } from './app';
+import { getBuildInfo } from './buildInfo';
 import { createMap, swatch } from './map';
 import type { Boundaries } from './model';
 
@@ -17,6 +18,8 @@ async function loadBoundaries(): Promise<Boundaries> {
 void startApp(document.getElementById('app') as HTMLElement, {
   api: createApi(location.hostname),
   lde: ldeFor(location.hostname),
+  host: location.host,
+  build: getBuildInfo(),
   boundaryYear: BOUNDARY_YEAR,
   loadBoundaries,
   createMap,
