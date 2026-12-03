@@ -206,6 +206,8 @@ Map touched top-level dirs to a scope:
   package has no `package.json` and is never version-bumped; if a release
   touches only ropa-site, there is nothing to bump here (its own
   path-filtered workflow deploys it independently of any release cut).
+- `packages/dso-map-site/**` is the same: it has a `package.json`, but stays at
+  `0.0.0` and is never version-bumped.
 
 If the declared `scope` doesn't cover what changed, **stop and warn** the
 user with the specifics and ask how to proceed — same split-entry

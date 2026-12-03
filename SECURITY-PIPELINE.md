@@ -22,7 +22,7 @@ release cannot reach this repository merely by being published.
 
 ## What is pinned
 
-Every action reference in every workflow in `.github/workflows/` (thirteen on
+Every action reference in every workflow in `.github/workflows/` (fifteen on
 3 December 2026) is a 40-character commit hash with
 its human-readable version in a trailing comment. The comment is not decoration:
 a digest nobody can read is a pin nobody will maintain, and Renovate moves the
@@ -37,7 +37,7 @@ two together.
 | `azure/webapps-deploy`         | `02a81bead70021f5284939794bcec79c271ab383` | v3.0.8           |
 | `zizmorcore/zizmor-action`     | `45d7276c9ca790aabd705e31ca99c6185c3e76dd` | v0.8.1           |
 
-`zizmor 1.29.0` reports **0 findings** across all thirteen workflows (offline, as
+`zizmor 1.29.0` reports **0 findings** across all fifteen workflows (offline, as
 CI runs it, with the suppressions in `.github/zizmor.yml`; re-run on
 3 December 2026).
 
@@ -82,7 +82,7 @@ it points at that day. There is no input to override it, and forking the action
 to pin the digest would mean owning Microsoft's deployment client — a larger and
 worse-understood risk than the one it removes.
 
-**Four of the six deployment workflows sit behind this.** It is the single
+**Six of the eight deployment workflows sit behind this.** It is the single
 largest unpinned surface in the repository and it is not closeable from here.
 
 What it can reach was narrowed in #119. The two frontend workflows used to hand
@@ -91,7 +91,8 @@ version it chose itself — so the shipped bundle came from a floating image.
 They now build on the runner from `npm ci` and pass `skip_app_build: true`, so
 the container only uploads `packages/frontend/dist`. It still runs, unpinned,
 on every deploy; it no longer decides what is in the artifact. The two
-`ropa-site` workflows are unchanged — see §5.
+`dso-map-site` workflows work the same way. The two `ropa-site` workflows are
+unchanged — see §5.
 
 ### 2. ~~`npm install --production --omit=dev` in the backend deploy step~~ — closed in #119
 
@@ -354,8 +355,8 @@ than floating. `renovate.json` supplies the other half:
   purpose, and npm older than 11.10 ignores it without a warning. The second
   covers Node 22's bundled npm 10, so `scripts/check-deps.sh` warns about it at
   dev-server start and push.
-- **Three workspace groups** — `backend`, `frontend`, `ropa-site`. An update
-  that breaks one deployable should not be entangled with the other two.
+- **Four workspace groups** — `backend`, `frontend`, `ropa-site`, `dso-map-site`.
+  An update that breaks one deployable should not be entangled with the others.
 - **`Azure/static-web-apps-deploy` disabled.** It is pinned to the newest commit
   on the `v1` _branch_; the `v1` _tag_ has not moved since 2021. Renovate
   resolves `@v1` to the tag, so leaving it enabled would raise a pull request
@@ -515,7 +516,7 @@ Production ROPA Site`. Nothing requires them today -- `main` asks for
   a preview BACKEND on production would be a second live API against production
   data. The trigger belongs on one and not the other.
 
-### Promotion runs the three production deploys in order
+### Promotion runs the production deploys in order
 
 Until #210 each production workflow triggered itself on a push to `main` with
 its own `paths:` filter, and the three raced. On the v2026.09.6 promotion the
@@ -525,12 +526,13 @@ previous API. Nothing broke, and nothing would have caught it either: three
 green checks is exactly what that failure looks like.
 
 `promote-to-production.yml` is now the only thing a push to `main` starts. It
-calls the three deploys as reusable workflows, backend first, then the two
-sites together:
+calls the deploys as reusable workflows, backend first, then the sites
+together:
 
 ```
 changes ──▶ backend ──┬──▶ frontend
-                      └──▶ ropa-site
+                      ├──▶ ropa-site
+                      └──▶ dso-map-site
 ```
 
 - **The backend goes first and alone.** A site calling an API older than itself
@@ -547,14 +549,14 @@ changes ──▶ backend ──┬──▶ frontend
 **The path filters had to leave the triggers.** A filter per workflow cannot
 express "the sites wait for the backend", and a filter on the promotion workflow
 would stop the decision itself from running. They live in
-`scripts/promotion-targets.mjs`, which answers for all three in one place and
-writes `backend`, `frontend` and `ropa_site` to `GITHUB_OUTPUT`.
+`scripts/promotion-targets.mjs`, which answers for all of them in one place and
+writes `backend`, `frontend`, `ropa_site` and `dso_map_site` to `GITHUB_OUTPUT`.
 
 That script is the only thing standing between a promotion and a deploy that
 silently does not happen, so it is a module with `scripts/promotion-targets.test.mjs`
-beside it rather than a `run:` block — 24 checks, run by `npm run test:scripts`
-and by the promotion's own `changes` job _before_ it is used. Four of those
-checks are a drift guard: the two site workflows still carry their path lists on
+beside it rather than a `run:` block — 26 checks, run by `npm run test:scripts`
+and by the promotion's own `changes` job _before_ it is used. Some of those
+checks are a drift guard: the site workflows still carry their path lists on
 the `pull_request` trigger that builds the production preview, and the test
 fails if those lists and the script's patterns stop agreeing. Without it a
 promotion could preview a site it then declines to deploy.
@@ -563,7 +565,7 @@ promotion could preview a site it then declines to deploy.
 be read is not a promotion that changed nothing. Three cases reach that path —
 a `workflow_dispatch`, which carries no `before`; a first push or force-push,
 whose `before` is all zeros; and a `before` this clone cannot resolve — and all
-three deploy all three targets. A redeployed unchanged app costs five minutes;
+three deploy every target. A redeployed unchanged app costs five minutes;
 a skipped changed one leaves production on the wrong code with a green
 promotion to say otherwise. For the same reason the `if` on each deploy runs it
 when `changes` did **not** succeed as well as when it said `true`.
@@ -590,8 +592,14 @@ calls are resolved when the run is parsed, before any job starts, so a dry run
 still fails loudly on a bad reference, a missing secret or an unsatisfiable
 `needs` graph — it just deploys nothing.
 
-The three deploy workflows keep their own `workflow_dispatch` (backend) and
-`pull_request` (the two sites) triggers. The preview a promotion pull request
+The `dso-map-site` token is the one secret declared `required: false`. Its Static
+Web App is created by hand after the workflow exists, and until the token is
+there the job builds and tests, warns, and deploys nothing. Its build check,
+`Build and Deploy DSO Map Site`, can be added to the `acc` ruleset once it has
+reported on a pull request.
+
+The deploy workflows keep their own `workflow_dispatch` (backend) and
+`pull_request` (the sites) triggers. The preview a promotion pull request
 builds is **not** part of the sequence and is unaffected by it: different
 trigger, different concurrency group, and it runs before the promotion exists.
 

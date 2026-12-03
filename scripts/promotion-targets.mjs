@@ -1,6 +1,6 @@
 // scripts/promotion-targets.mjs
 //
-// Which of the three production deploys does this promotion need?
+// Which of the production deploys does this promotion need?
 //
 // Until #210 each production workflow carried its own `paths:` filter on a
 // push to main, and the three raced. They are now called in order by
@@ -47,13 +47,17 @@ export const TARGETS = [
     'ropa_site',
     /^(packages\/ropa-site\/|\.github\/workflows\/azure-ropa-site-prod\.yml$)/,
   ],
+  [
+    'dso_map_site',
+    /^(packages\/dso-map-site\/|\.github\/workflows\/azure-dso-map-site-prod\.yml$|package-lock\.json$|package\.json$|\.nvmrc$)/,
+  ],
 ];
 
 // promote-to-production.yml is deliberately absent from every pattern above.
 // Each deploy workflow listed ITSELF so that a change to it got exercised by
 // running it. The promotion workflow needs no such entry: it runs on every
 // promotion already, so listing it would only mean that editing a comment in
-// it redeployed all three.
+// it redeployed everything.
 
 /**
  * @param {string[]} files changed paths
