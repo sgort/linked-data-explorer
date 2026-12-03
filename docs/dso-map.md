@@ -37,10 +37,11 @@ its pending items. When App Service restarts halfway, the run stays `running`
 with `active: false`; the same request on the same day resumes it, and the
 workflow does that by itself. Any other request closes it as failed.
 
-**Failures.** An activity list or dossier that fails is tried once more, after five
-seconds.
-A gemeente that fails twice is `failed` for that run and shows its last successful
-result, marked with the date. A run is `failed` only when it could not go on at all.
+**Failures.** A call to DSO that gets a server error or no answer is made once more,
+after five seconds. When one step of a dossier still fails, the dimensions that depend
+on it show as _incomplete_. A gemeente whose activity list or activity cannot be read
+is `failed` for that run and shows its last successful result, marked with the date. A
+run is `failed` only when it could not go on at all.
 
 **Staying within DSO's limits** (`utils/dsoPace.ts`). DSO publishes limits per API: 14
 calls per second for the RTR, 42 for Uitvoeren Gegevens and 200 for Omgevingsdocumenten
