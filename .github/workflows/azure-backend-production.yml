@@ -156,6 +156,17 @@ jobs:
             exit 1
           fi
 
+          # The DSO map's activity and authority lists, read at start-up from
+          # <package root>/config/ (src/utils/dsoMapConfig.ts). Without them the
+          # backend does not start, so fail here instead.
+          cp -r config deploy/
+          for f in dso-map-activities.json dso-authorities.json; do
+            if [ ! -s "deploy/config/$f" ]; then
+              echo "❌ Missing configuration file: deploy/config/$f"
+              exit 1
+            fi
+          done
+
           # OpenAPI descriptions, served at /v1/openapi.json and /v2/openapi.json
           # from <package root>/openapi/ (src/openapi/document.ts). npm run build
           # generated them; fail here rather than ship an API whose documentation

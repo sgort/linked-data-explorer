@@ -5,7 +5,10 @@
  * They serve deliberately public, read-only data to named third-party consumers:
  * the public ROPA site (packages/ropa-site, served at ropa.open-regels.nl and
  * acc.ropa.open-regels.nl) and similar for /v1/ropa/public, and the RONL Business API
- * caseworker dashboard for /v1/bundles/public. /v1/openapi.json and /v2/openapi.json
+ * caseworker dashboard for /v1/bundles/public. /v1/dso/map/public serves the DSO
+ * quality map (dso.open-regels.nl and acc.dso.open-regels.nl): names and quality
+ * figures derived from DSO, where they are public already, and no personal data.
+ * /v1/openapi.json and /v2/openapi.json
  * serve the API's OpenAPI descriptions, which /core/publish-openapi requires to be readable from
  * any origin. The data behind them is shaped for publication (listPublicRopa
  * returns active records only and strips controller and DPO contacts), and the
@@ -16,6 +19,7 @@
 const PUBLIC_MOUNTS = [
   '/v1/ropa/public',
   '/v1/bundles/public',
+  '/v1/dso/map/public',
   '/v1/openapi.json',
   '/v2/openapi.json',
 ];

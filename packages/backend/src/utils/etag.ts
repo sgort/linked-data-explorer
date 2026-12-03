@@ -107,6 +107,15 @@ export function computeLastModified(
 }
 
 /**
+ * Strong ETag over the content itself, for a response that is cheap to build
+ * and has no version of its own to hash.
+ */
+export function computeContentEtag(content: unknown): string {
+  const hash = crypto.createHash('sha256').update(JSON.stringify(content)).digest('hex');
+  return `"${hash.slice(0, 16)}"`;
+}
+
+/**
  * Content digest of a rules array: sha256 over its JSON serialisation, first
  * 16 hex characters. The v2 ETag signs it so that a correction inside a
  * running period (new rows, higher rulesetid_index) changes the validator even

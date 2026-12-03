@@ -1,0 +1,141 @@
+name: Deploy DSO map site to Production
+
+on:
+  # Called by promote-to-production.yml AFTER the backend has deployed (#210).
+  # scripts/promotion-targets.mjs decides whether a promotion needs it.
+  workflow_call:
+    secrets:
+      AZURE_STATIC_WEB_APPS_API_TOKEN_DSO_MAP_PROD:
+        # Not required: see the step that looks for it, below.
+        required: false
+  # The pull_request trigger stays, and is NOT part of the promotion sequence:
+  # it builds a preview of the production site from the promotion pull request,
+  # so the real thing can be looked at before anything is promoted. Decided in
+  # #210 and written up in SECURITY-PIPELINE.md, together with what it costs.
+  # These paths are the reference copy of the dso-map-site filter --
+  # scripts/promotion-targets.test.mjs fails if the two stop agreeing.
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    branches:
+      - main
+    paths:
+      - 'packages/dso-map-site/**'
+      - '.github/workflows/azure-dso-map-site-prod.yml'
+      - 'package-lock.json'
+      - 'package.json'
+      - '.nvmrc'
+
+# Same serialisation as the acc workflow, but production runs QUEUE
+# rather than cancel: interrupting a live production deployment to
+# start another is worse than waiting for it.
+#
+# Named explicitly rather than with `github.workflow`: in a called workflow
+# that expression resolves to the CALLER's name, so the production
+# deploys would share one group and queue behind each other.
+concurrency:
+  group: deploy-dso-map-site-production-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+# Default to read-only; jobs opt into more only where required.
+permissions:
+  contents: read
+
+jobs:
+  build_and_deploy_job:
+    permissions:
+      contents: read
+      pull-requests: write
+    # Runs for every trigger EXCEPT a pull request being closed (the close job
+    # below handles that). Phrased as an exclusion rather than
+    # `event_name == 'push'`: when this workflow is CALLED, github.event_name is
+    # the caller's event, so a promotion started by workflow_dispatch would have
+    # skipped the deploy outright.
+    if: github.event_name != 'pull_request' || github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    name: Build and Deploy Production DSO Map Site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+          lfs: false
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: "npm"
+      # From the workspace root, since the only lockfile is there.
+      - name: Install dependencies
+        run: npm ci
+      - name: Run linter
+        run: npm run lint --workspace=packages/dso-map-site
+      - name: Check formatting
+        run: npm run check-format --workspace=packages/dso-map-site
+      - name: Typecheck
+        run: npm run typecheck --workspace=packages/dso-map-site
+      - name: Unit tests
+        run: npm test --workspace=packages/dso-map-site
+      # Built here and uploaded as it is, never by Azure's builder, for the
+      # reason given in azure-frontend-acc.yml (#119).
+      - name: Build
+        working-directory: packages/dso-map-site
+        # The social card of this environment, see og/. The other two are shown at
+        # the top of the page, see src/buildInfo.ts.
+        env:
+          DSO_SITE_ENV: prod
+          VITE_BUILD_SHA: ${{ github.sha }}
+          VITE_BUILD_RUN: ${{ github.run_number }}
+        run: |
+          npm run build
+          for f in index.html staticwebapp.config.json og-dso-open-regels-nl.png; do
+            test -s "dist/$f" || { echo "::error::dist/$f not found after build"; exit 1; }
+          done
+          ls dist/data/gemeenten-*.geojson
+          # Spelled out, so that a wrong DSO_SITE_ENV above does not pass.
+          grep -qF 'property="og:image" content="https://dso.open-regels.nl/og-dso-open-regels-nl.png"' dist/index.html \
+            || { echo "::error::og:image is not the card of dso.open-regels.nl"; exit 1; }
+      # The Static Web App is created by hand and its token added afterwards.
+      # Until then everything above still runs, and nothing is deployed.
+      - name: Is there a Static Web App to deploy to?
+        id: target
+        env:
+          TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_DSO_MAP_PROD }}
+        run: |
+          if [ -n "$TOKEN" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::AZURE_STATIC_WEB_APPS_API_TOKEN_DSO_MAP_PROD is not set, so the site was built but NOT deployed"
+          fi
+      - name: Deploy
+        if: steps.target.outputs.ready == 'true'
+        uses: Azure/static-web-apps-deploy@4d27395796ac319302594769cfe812bd207490b1 # v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_DSO_MAP_PROD }}
+          repo_token: ${{ secrets.GITHUB_TOKEN }} # Used for Github integrations (i.e. PR comments)
+          action: "upload"
+          # With skip_app_build, app_location is the built output itself.
+          app_location: "/packages/dso-map-site/dist"
+          api_location: ""
+          output_location: ""
+          skip_app_build: true
+
+  close_pull_request_job:
+    permissions: {}
+    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    runs-on: ubuntu-24.04
+    name: Close Pull Request Job
+    steps:
+      - name: Is there a Static Web App?
+        id: target
+        env:
+          TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_DSO_MAP_PROD }}
+        run: |
+          if [ -n "$TOKEN" ]; then ready=true; else ready=false; fi
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+      - name: Close Pull Request
+        if: steps.target.outputs.ready == 'true'
+        uses: Azure/static-web-apps-deploy@4d27395796ac319302594769cfe812bd207490b1 # v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_DSO_MAP_PROD }}
+          action: "close"

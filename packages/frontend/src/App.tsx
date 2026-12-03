@@ -46,12 +46,17 @@ import {
   PRESET_ENDPOINTS,
   SAMPLE_QUERIES,
 } from './utils/constants';
+import { parseDsoDeepLink } from './utils/dsoDeepLink';
 
 const VIEWMODE_STORAGE_KEY = 'linkedDataExplorer_activeView';
 
 const App: React.FC = () => {
+  // A link to the DSO Explorer, which wins over the stored view and environment.
+  const [dsoLink, setDsoLink] = useState(() => parseDsoDeepLink(window.location.search));
+
   // Load saved viewMode from localStorage, default to QUERY
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
+    if (dsoLink) return ViewMode.DSO;
     const saved = localStorage.getItem(VIEWMODE_STORAGE_KEY);
     if (saved && Object.values(ViewMode).includes(saved as ViewMode)) {
       return saved as ViewMode;
@@ -69,13 +74,22 @@ const App: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [dsoEnv, setDsoEnv] = useState<'pre' | 'prod'>(() => {
-    return (localStorage.getItem('lde_dso_env') as 'pre' | 'prod') || 'pre';
+    return dsoLink?.env ?? ((localStorage.getItem('lde_dso_env') as 'pre' | 'prod') || 'pre');
   });
   const [newEndpointName, setNewEndpointName] = useState('');
   const [newEndpointUrl, setNewEndpointUrl] = useState('');
   const [selectedLibraryQuery, setSelectedLibraryQuery] = useState<string | null>(null);
 
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+
+  // By now DsoExplorer has been mounted with the link. Drop it, so that neither a
+  // reload nor coming back to the DSO Explorer applies it again.
+  useEffect(() => {
+    if (!dsoLink) return;
+    const { pathname, hash } = window.location;
+    window.history.replaceState(window.history.state, '', pathname + hash);
+    setDsoLink(null);
+  }, [dsoLink]);
 
   // Save viewMode to localStorage whenever it changes
   useEffect(() => {
@@ -525,7 +539,7 @@ const App: React.FC = () => {
 
           {viewMode === ViewMode.DSO && (
             <div className="flex-1 overflow-hidden">
-              <DsoExplorer env={dsoEnv} />
+              <DsoExplorer env={dsoEnv} link={dsoLink} />
             </div>
           )}
 

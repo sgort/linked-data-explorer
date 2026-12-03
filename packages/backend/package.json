@@ -1,6 +1,6 @@
 {
   "name": "@linked-data-explorer/backend",
-  "version": "2026.11.4",
+  "version": "2026.12.0",
   "description": "Backend orchestration service for DMN chain execution",
   "main": "dist/index.js",
   "scripts": {
@@ -17,6 +17,7 @@
     "test:openapi-coverage": "jest --config jest.config.js src/openapi --coverage=false",
     "test:contract": "jest --config jest.config.js src/openapi src/routes --coverage=false",
     "test:shacl-smoke": "tsx scripts/shacl-smoke.ts && tsx scripts/shacl-smoke-rules.ts && tsx scripts/shacl-smoke-merge.ts && tsx scripts/shacl-smoke-requires.ts",
+    "test:dso-map-smoke": "tsx scripts/dso-map-smoke.ts",
     "lint": "eslint .",
     "lint:openapi": "npm run build:openapi && spectral lint openapi/openapi.json openapi/openapi.v2.json --ruleset openapi/.spectral.yaml --fail-severity error",
     "typecheck": "tsc --noEmit",

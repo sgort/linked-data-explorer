@@ -31,6 +31,7 @@ jest.mock('../utils/config', () => ({
   default: configMock,
 }));
 
+import { DsoPace } from '../utils/dsoPace';
 import { logger } from '../utils/logger';
 import { clearNamedCaches } from '../utils/ttl-cache';
 import * as dsoService from './dso.service';
@@ -514,6 +515,33 @@ describe('getSttrBestand', () => {
   });
 });
 
+describe('a call DSO refuses with 429', () => {
+  const refusal = {
+    ...response({ ok: false, status: 429, text: 'slow down' }),
+    headers: new Headers({ 'Retry-After': '2' }),
+  };
+
+  // The calls the nightly DSO map batch makes; ozon.service goes through dsoFetch.
+  test.each<[string, () => Promise<unknown>]>([
+    ['dsoFetch', () => dsoService.dsoFetch('https://pre.example/x')],
+    ['getActiviteitenByOin', () => getActiviteitenByOin('OIN')],
+    ['getSttrBestand', () => getSttrBestand('tr-1')],
+  ])('%s: fails at once for a user, and is made again in a paced run', async (_name, call) => {
+    mockFetch.mockReset().mockResolvedValue(refusal);
+    await expect(call()).rejects.toMatchObject({
+      message: 'DSO responded 429: slow down',
+      status: 429,
+      retryAfter: '2',
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+
+    mockFetch.mockReset().mockResolvedValueOnce({ ...refusal, headers: new Headers() });
+    mockFetch.mockResolvedValue(response({ json: {}, text: '<sttr/>' }));
+    await new DsoPace({ maxPerSecond: 1000, pauseMs: 0 }).use(call);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('normalizeDmnForOperaton', () => {
   test('upgrades the DMN 1.2 spec namespaces to 1.3, which the engine can transform', () => {
     const out = normalizeDmnForOperaton(
@@ -703,6 +731,18 @@ describe('extractDmnFromSttr', () => {
     expect(dmn).toContain('<definitions');
   });
 
+  // As in most files of 1 January 2024. The prefix is free in XML.
+  test('handles another prefix than dmn', () => {
+    const dmn = extractDmnFromSttr(
+      '<wrapper><semantic:definitions id="d"><semantic:decision id="dec" />' +
+        '</semantic:definitions><after/></wrapper>'
+    );
+
+    expect(dmn).toMatch(/<semantic:definitions [^>]*id="d">/);
+    expect(dmn).toMatch(/<semantic:decision [^>]*historyTimeToLive/);
+    expect(dmn.endsWith('</semantic:definitions>')).toBe(true);
+  });
+
   test('normalises the extracted DMN so it deploys as handed off', () => {
     const sttr =
       '<wrapper><definitions xmlns="http://www.omg.org/spec/DMN/20180521/MODEL/">' +
@@ -743,6 +783,17 @@ describe('extractFormScaffoldFromSttr', () => {
       components: [],
       type: 'default',
     });
+  });
+
+  test.each(['semantic:', ''])('reads the rules under the DMN prefix "%s"', (prefix) => {
+    const xml = sttr(vraag('uitv__q', '<uitv:vraagTekst>Waarom?</uitv:vraagTekst>'));
+
+    const { components } = extractFormScaffoldFromSttr(
+      xml.replace(/(<\/?)dmn:/g, `$1${prefix}`),
+      'f'
+    );
+
+    expect(components.map((c) => c.label)).toEqual(['Waarom?']);
   });
 
   test('maps a boolean question to a checkbox', () => {

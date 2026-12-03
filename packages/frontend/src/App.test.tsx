@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { StrictMode, useState } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 // #163: signed in as an lde-author unless a test says otherwise.
@@ -41,7 +42,17 @@ vi.mock('./components/DocumentComposer/DocumentComposer', () => ({
   default: ({ endpoint }: { endpoint: string }) => <div>DocumentComposer:{endpoint}</div>,
 }));
 vi.mock('./components/DsoExplorer/DsoExplorer', () => ({
-  default: ({ env }: { env: string }) => <div>DsoExplorer:{env}</div>,
+  // Keeps the link it was mounted with, as the real one does.
+  default: function DsoExplorerStub({
+    env,
+    link,
+  }: {
+    env: string;
+    link?: { urn?: string } | null;
+  }) {
+    const [urn] = useState(link?.urn);
+    return <div>{['DsoExplorer', env, urn].filter(Boolean).join(':')}</div>;
+  },
 }));
 vi.mock('./components/FormEditor/FormEditor', () => ({
   default: () => <div>FormEditor stub</div>,
@@ -357,6 +368,48 @@ describe('App — settings panel', () => {
 
     expect(screen.getByText('DsoExplorer:prod')).toBeTruthy();
     expect(localStorage.getItem('lde_dso_env')).toBe('prod');
+  });
+});
+
+describe('App — link to the DSO Explorer', () => {
+  const URN = 'nl.imow-gm0995.activiteit.HoutopstandVellen';
+  const open = (url: string) => {
+    window.history.replaceState(null, '', url);
+    return render(
+      <StrictMode>
+        <App />
+      </StrictMode>
+    );
+  };
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  test('wins over the stored view and environment, and is removed from the address', async () => {
+    localStorage.setItem(VIEWMODE_STORAGE_KEY, 'BPMN');
+    localStorage.setItem('lde_dso_env', 'pre');
+    open(`/?view=dso&tab=quality&env=prod&datum=02-12-2026&urn=${URN}#top`);
+
+    expect(screen.getByText(`DsoExplorer:prod:${URN}`)).toBeTruthy();
+    expect(window.location.search).toBe('');
+    expect(window.location.hash).toBe('#top');
+  });
+
+  test('is applied once: coming back to the DSO Explorer starts empty', async () => {
+    open(`/?view=dso&env=prod&urn=${URN}`);
+    await userEvent.click(screen.getByTitle('BPMN Modeler'));
+    await userEvent.click(screen.getByTitle('DSO Explorer'));
+    expect(screen.getByText('DsoExplorer:prod')).toBeTruthy();
+  });
+
+  test('keeps the stored environment when the link names none', () => {
+    localStorage.setItem('lde_dso_env', 'prod');
+    open(`/?view=dso&urn=${URN}`);
+    expect(screen.getByText(`DsoExplorer:prod:${URN}`)).toBeTruthy();
+  });
+
+  test('leaves any other query string alone', () => {
+    open('/?foo=bar');
+    expect(screen.getByLabelText('SPARQL Query')).toBeTruthy();
+    expect(window.location.search).toBe('?foo=bar');
   });
 });
 

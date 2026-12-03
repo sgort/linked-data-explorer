@@ -20,6 +20,8 @@ import ropaRoutes from './ropa.routes';
 import ropaPublicRoutes from './ropa.public.routes';
 import assetsPublicRoutes from './assets.public.routes';
 import dsoRoutes from './dso.routes';
+import dsoMapRoutes from './dsoMap.routes';
+import dsoMapPublicRoutes from './dsoMap.public.routes';
 import normsRoutes from './norms.routes';
 import normsV2Routes from './norms.v2.routes';
 import shaclRoutes from './shacl.routes';
@@ -176,6 +178,20 @@ export const routeRegistry: ReadonlyArray<RouteDefinition> = [
     mount: '/v1/edocs',
     router: edocsRoutes,
     summary: 'OpenText eDOCS document management bridge',
+    category: 'Integrations',
+  },
+  // The map's mounts precede /v1/dso, the public one first: most specific wins.
+  {
+    mount: '/v1/dso/map/public',
+    router: dsoMapPublicRoutes,
+    summary: 'Quality map of DSO activities per gemeente (read-only, open CORS)',
+    category: 'Integrations',
+    publicCors: true,
+  },
+  {
+    mount: '/v1/dso/map',
+    router: dsoMapRoutes,
+    summary: 'Nightly batch behind the DSO quality map',
     category: 'Integrations',
   },
   {

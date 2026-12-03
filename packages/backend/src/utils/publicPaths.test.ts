@@ -4,21 +4,24 @@ import { isPublicPath } from './publicPaths';
 // no credentials) instead of the credentialed allowlist in index.ts. Everything it
 // returns true for is readable cross-origin by any site, so it must be exact.
 describe('isPublicPath', () => {
-  test.each(['/v1/ropa/public', '/v1/bundles/public', '/v1/openapi.json', '/v2/openapi.json'])(
-    'treats the public mount %s as public',
-    (p) => {
-      expect(isPublicPath(p)).toBe(true);
-    }
-  );
+  test.each([
+    '/v1/ropa/public',
+    '/v1/bundles/public',
+    '/v1/dso/map/public',
+    '/v1/openapi.json',
+    '/v2/openapi.json',
+  ])('treats the public mount %s as public', (p) => {
+    expect(isPublicPath(p)).toBe(true);
+  });
 
-  test.each(['/v1/ropa/public/', '/v1/bundles/public/abc'])(
+  test.each(['/v1/ropa/public/', '/v1/bundles/public/abc', '/v1/dso/map/public/activities'])(
     'treats a path below a public mount (%s) as public',
     (p) => {
       expect(isPublicPath(p)).toBe(true);
     }
   );
 
-  test.each(['/v1/dmns', '/v1/assets/ropa', '/v1/ropa', '/v2/norms', '/'])(
+  test.each(['/v1/dmns', '/v1/assets/ropa', '/v1/ropa', '/v1/dso/map/runs', '/v2/norms', '/'])(
     'treats %s as not public',
     (p) => {
       expect(isPublicPath(p)).toBe(false);

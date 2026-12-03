@@ -92,7 +92,7 @@ type MeasuredTag = 'decision' | 'uitvoeringsregel' | 'inputData';
 
 /**
  * The rest of this codebase deliberately treats the `dmn:` prefix as
- * optional (see `dso.service.ts`'s `/<(?:dmn:)?definitions/` and the
+ * optional (see `dso.service.ts`'s `extractDmnFromSttr` and the
  * `(?:\w+:)?` matches throughout `normalizeDmnForOperaton`) — an
  * un-prefixed DMN is not itself an error, `normalizeDmnForOperaton` never
  * adds the prefix, and a hardcoded `dmn:` here silently measured such a DMN

@@ -53,6 +53,8 @@ const CLOSED: Array<[string, string]> = [
   ['post', '/v1/dmns/process/deploy'],
   ['post', '/api/dmns/process/deploy'],
   ['post', '/api/dmns/drd/deploy'],
+  ['post', '/v1/dso/map/runs'],
+  ['get', '/v1/dso/map/runs/6f1c2d3e-4a5b-4c6d-8e7f-000000000001'],
 ];
 
 type Method = 'get' | 'post' | 'patch' | 'delete';

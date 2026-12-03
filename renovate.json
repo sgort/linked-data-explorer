@@ -119,6 +119,21 @@
       ]
     },
     {
+      "matchFileNames": ["packages/dso-map-site/**"],
+      "groupName": "dso-map-site dependencies",
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch",
+        "pin",
+        "pinDigest",
+        "digest",
+        "rollback",
+        "bump",
+        "replacement"
+      ]
+    },
+    {
       "description": [
         "ubuntu 26.04 is deferred. The runner pins exist to stop the image drifting",
         "under us (ICTU recommendation 2), not to be on the newest release: today",

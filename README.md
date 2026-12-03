@@ -120,7 +120,8 @@ linked-data-explorer/
 │   │   │   └── utils/
 │   │   └── .env.example
 │   │
-│   └── ropa-site/                  # Public ROPA register (static, no build step)
+│   ├── ropa-site/                  # Public ROPA register (static, no build step)
+│   └── dso-map-site/               # Public DSO quality map (Vite, TypeScript, OpenLayers)
 │
 ├── examples/ttl/                   # Test DMN data (6 models)
 ├── .github/workflows/              # CI/CD pipelines (acc + production)
@@ -141,6 +142,18 @@ npx serve . -l 5500
 ```
 
 Then open `http://localhost:5500`. The page calls `http://localhost:3001`. Port 5500 is used because the LDE frontend already takes 3000. See [`packages/ropa-site/README.md`](packages/ropa-site/README.md) for the hostname-to-backend table and deployment.
+
+---
+
+## Running the DSO quality map locally
+
+With the LDE backend running on port 3001:
+
+```bash
+npm run dev --workspace=packages/dso-map-site
+```
+
+Then open `http://localhost:5501`. See [`packages/dso-map-site/README.md`](packages/dso-map-site/README.md), and [`docs/dso-map.md`](docs/dso-map.md) for the nightly batch that fills it.
 
 ---
 

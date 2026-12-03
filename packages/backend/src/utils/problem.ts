@@ -61,6 +61,8 @@ const CODE_TITLES = {
   UNAUTHENTICATED: 'Sign-in required',
   FORBIDDEN: 'Permission required',
   AUTH_UNAVAILABLE: 'Sign-in unavailable',
+  RUN_ACTIVE: 'Run already active',
+  RUN_START_FAILED: 'Run start failed',
   TEST_DEPLOY_KEY_EXISTS: 'Decision key already in use',
   TEST_DEPLOY_RATE_LIMITED: 'Too many test deploys',
 } as const satisfies Record<string, string>;

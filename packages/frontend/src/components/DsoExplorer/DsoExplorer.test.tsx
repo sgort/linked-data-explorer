@@ -40,6 +40,7 @@ vi.mock('../../services/formService', () => ({
   FormService: { saveForm: (...args: unknown[]) => saveForm(...args) },
 }));
 
+import { parseDsoDeepLink } from '../../utils/dsoDeepLink';
 import DsoExplorer from './DsoExplorer';
 
 function emptyResult() {
@@ -1773,6 +1774,38 @@ describe('DsoExplorer — Quality Profile tab', () => {
 // own mock never populates) so each test controls exactly what is "cached".
 
 /** counts of items by naming class, built for the teaser's stacked bar/sum. */
+describe('DsoExplorer — opened by a link', () => {
+  const urn = 'nl.imow-gm0995.activiteit.HoutopstandVellen';
+
+  test('opens the Quality Profile of the activity, for the date and environment of the link', async () => {
+    getActiviteitDossier.mockResolvedValue(minimalDossier());
+    getActiviteitenByOin.mockResolvedValue(emptyResult());
+    const link = parseDsoDeepLink(`?view=dso&tab=quality&datum=02-12-2026&urn=${urn}`);
+    render(<DsoExplorer env="prod" link={link} />);
+
+    await waitFor(() => expect(getActiviteitDossier).toHaveBeenCalled());
+    const call = getActiviteitDossier.mock.calls[0];
+    expect(call).toEqual(expect.arrayContaining([urn, '02-12-2026', 'prod']));
+    expect(searchBegrippen).not.toHaveBeenCalled();
+
+    // Activities shows where the link came from: the same gemeente and date.
+    getActiviteitDetail.mockResolvedValue({ urn, omschrijving: 'Boom kappen' });
+    await userEvent.click(screen.getByRole('button', { name: /^Activities/ }));
+    const level = screen.getByLabelText('Level') as HTMLSelectElement;
+    const authority = screen.getByLabelText('Authority') as HTMLSelectElement;
+    expect(level.value).toBe('gemeente');
+    expect(authority.selectedOptions[0].textContent).toBe('Lelystad');
+    expect(getActiviteitenByOin).toHaveBeenCalledWith(authority.value, 'prod', '02-12-2026');
+    expect(screen.getByDisplayValue('2026-12-02')).toBeTruthy();
+  });
+
+  test('a link with nothing usable in it opens the DSO Explorer as usual', async () => {
+    searchBegrippen.mockResolvedValue(emptyResult());
+    render(<DsoExplorer link={parseDsoDeepLink('?view=dso')} />);
+    expect(await screen.findByPlaceholderText('Search concepts…')).toBeTruthy();
+  });
+});
+
 function decisionItems(semanticCount: number, opaqueCount: number) {
   return [
     ...Array.from({ length: semanticCount }, (_, i) => ({ name: `d-sem-${i}`, class: 'semantic' })),

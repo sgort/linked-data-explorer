@@ -114,6 +114,7 @@ describe('public CORS flag', () => {
 
     expect(publicMounts.sort()).toEqual([
       '/v1/bundles/public',
+      '/v1/dso/map/public',
       '/v1/openapi.json',
       '/v1/ropa/public',
       '/v2/openapi.json',
