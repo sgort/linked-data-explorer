@@ -105,16 +105,21 @@ jobs:
       # reason given in azure-frontend-acc.yml (#119).
       - name: Build
         working-directory: packages/dso-map-site
-        # Shown at the top of the page, see src/buildInfo.ts.
+        # The social card of this environment, see og/. The other two are shown at
+        # the top of the page, see src/buildInfo.ts.
         env:
+          DSO_SITE_ENV: acc
           VITE_BUILD_SHA: ${{ github.sha }}
           VITE_BUILD_RUN: ${{ github.run_number }}
         run: |
           npm run build
-          for f in index.html staticwebapp.config.json; do
+          for f in index.html staticwebapp.config.json og-acc-dso-open-regels-nl.png; do
             test -s "dist/$f" || { echo "::error::dist/$f not found after build"; exit 1; }
           done
           ls dist/data/gemeenten-*.geojson
+          # Spelled out, so that a wrong DSO_SITE_ENV above does not pass.
+          grep -qF 'property="og:image" content="https://acc.dso.open-regels.nl/og-acc-dso-open-regels-nl.png"' dist/index.html \
+            || { echo "::error::og:image is not the card of acc.dso.open-regels.nl"; exit 1; }
       # The Static Web App is created by hand and its token added afterwards.
       # Until then everything above still runs, and nothing is deployed.
       - name: Is there a Static Web App to deploy to?
