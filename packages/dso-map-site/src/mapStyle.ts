@@ -65,12 +65,15 @@ export const STALE: Pick<Look, 'stroke' | 'width' | 'dash' | 'order'> = {
 };
 
 export function look(cell: Cell): Look {
+  const fill = cell.state === 'scored' ? rampColor(cell.value ?? 0) : FILLS[cell.state];
+  // A white border does not show between two gemeenten that are white themselves.
+  const white = (typeof fill === 'string' ? fill : fill.background) === '#ffffff';
   return {
-    fill: cell.state === 'scored' ? rampColor(cell.value ?? 0) : FILLS[cell.state],
-    stroke: cell.state === 'absent' ? '#94a3b8' : '#ffffff',
-    width: cell.state === 'absent' ? 1 : 0.7,
+    fill,
+    stroke: white ? '#94a3b8' : '#ffffff',
+    width: white ? 1 : 0.7,
     dash: null,
-    order: cell.state === 'absent' ? 1 : 0,
+    order: white ? 1 : 0,
     ...(cell.staleSince ? STALE : {}),
   };
 }

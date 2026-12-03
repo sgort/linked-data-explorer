@@ -25,6 +25,15 @@ it('keeps every score apart from the grey of a gemeente that publishes nothing',
   }
 });
 
+it('gives every state on a white background a border that shows on white', () => {
+  for (const state of ['absent', 'none', 'unknown'] as const) {
+    expect(look({ state }), state).toMatchObject({ stroke: '#94a3b8', width: 1, order: 1 });
+  }
+  expect(look({ state: 'not_published' }).stroke).toBe('#ffffff');
+  expect(look({ state: 'scored', value: 1 }).stroke).toBe('#ffffff');
+  expect(look({ state: 'ambiguous' }).stroke).toBe('#ffffff');
+});
+
 it('draws a stale cell in its own colour, with a dashed outline on top', () => {
   const stale = look({ state: 'scored', value: 1, staleSince: '2026-12-01' });
   expect(stale.fill).toBe(rampColor(1));
