@@ -105,6 +105,10 @@ jobs:
       # reason given in azure-frontend-acc.yml (#119).
       - name: Build
         working-directory: packages/dso-map-site
+        # Shown at the top of the page, see src/buildInfo.ts.
+        env:
+          VITE_BUILD_SHA: ${{ github.sha }}
+          VITE_BUILD_RUN: ${{ github.run_number }}
         run: |
           npm run build
           for f in index.html staticwebapp.config.json; do

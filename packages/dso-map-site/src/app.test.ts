@@ -43,6 +43,8 @@ const start = (url = '/') => {
   return startApp(root, {
     api,
     lde: 'https://lde.example',
+    host: 'acc.dso.example',
+    build: { version: '2026.11.4', label: 'build cf5ba1b · #12', sha: 'cf5ba1b0' },
     boundaryYear: 2026,
     loadBoundaries: async () => BOUNDARIES,
     createMap,
@@ -74,6 +76,16 @@ it('opens on the map of the first activity, with the run date and the source', a
   expect(root.textContent).toContain('CBS / PDOK — Gebiedsindelingen 2026');
   expect(root.textContent).toContain('3 gemeenten met waarde');
   expect(panel()).toContain('Geen gemeente gekozen');
+});
+
+it('says at the top which build this is, also when there are no data', async () => {
+  api.activities.mockRejectedValue(new Error('HTTP 503'));
+  await start();
+  const build = find<HTMLElement>('#build');
+  expect(find('header').contains(build)).toBe(true);
+  expect(build.textContent).toBe('acc.dso.example · v2026.11.4 · build cf5ba1b · #12');
+  expect(build.querySelector('a')?.getAttribute('href')).toBe('/');
+  expect(build.querySelector('[title]')?.getAttribute('title')).toBe('cf5ba1b0');
 });
 
 it('repaints for another rule set and dimension, and keeps both in the URL', async () => {
