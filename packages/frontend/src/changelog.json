@@ -2,6 +2,111 @@
   "versions": [
     {
       "format": "commits",
+      "version": "2026.12.0",
+      "status": "Released",
+      "date": "3 dec 2026",
+      "scope": "both",
+      "commits": [
+        {
+          "sha": "9130b8b",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "DSO rule files are read with any DMN prefix",
+          "details": [
+            "Many rule files in DSO write their model as <semantic:definitions>, while the backend only accepted <dmn:definitions> or no prefix. The first full run of the DSO map showed it: the submission requirements of 163 of the 342 gemeenten came out as incomplete.",
+            "For these files the Quality Profile now has figures, the DMN download gives the model instead of \"No DMN found\", and the form scaffold has the questions instead of an empty form. Whether the DMN 1.1 models among them deploy to Operaton has not been tested yet (#388, #389)."
+          ]
+        },
+        {
+          "sha": "81cf670",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "DSO map: social cards in the colours of the map",
+          "details": [
+            "New images from the design team, with the colour scale of the site on a white panel and no highlighted gemeente (#387)."
+          ]
+        },
+        {
+          "sha": "1f33362",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "DSO map: a social card per environment",
+          "details": [
+            "A shared link to the map shows a card, with its own version for production and for acceptance. DSO_SITE_ENV picks the title and the tags at build time, since crawlers run no JavaScript. Acceptance is noindex. Both deploy workflows check that og:image in the built page is the image on their own host (#387)."
+          ]
+        },
+        {
+          "sha": "e6b12ea",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "DSO map: the top of the page says which build it is",
+          "details": [
+            "Host, LDE release, commit and run number, next to the date of the data. The release comes from the root package.json, since the site has no version of its own. A build without a commit and run number says \"local build\" (#386)."
+          ]
+        },
+        {
+          "sha": "aff6200",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "A link that opens the DSO Explorer on an activity",
+          "details": [
+            "/?view=dso&tab=quality&env=prod&datum=02-12-2026&urn=… opens the Quality Profile of that activity, in that environment and on that date. The DSO map uses it for \"Openen in Linked Data Explorer\".",
+            "The link is applied once: the query string is removed after it is read. Values that are missing or not valid are left out. The view and the environment are remembered, as when the user picks them (#384)."
+          ]
+        },
+        {
+          "sha": "5b221a6",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "DSO map: borders between gemeenten without a value",
+          "details": [
+            "\"Niets te meten\" and \"Nog geen gegevens\" have a white background, so their white borders did not show. They now have the thin grey border that \"Regelset ontbreekt\" already had (#385)."
+          ]
+        },
+        {
+          "sha": "67d3246",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "tar, cross-spawn and minimatch advisories cleared (security)",
+          "details": [
+            "npm audit goes from 23 advisories, one of them critical, to none: tar 8.0.2, cross-spawn 7.1.2 and minimatch 11.0.9. The running backend never calls tar, which only serves to compile libxmljs2; the other two are used in development only.",
+            "tar and cross-spawn are younger than the 14-day cooldown and are recorded as exceptions under #378. libxmljs2 cannot be compiled from source until node-gyp supports tar 8 (nodejs/node-gyp#3396); installs use its prebuilt binary (#383)."
+          ]
+        },
+        {
+          "sha": "8040db9",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "The DSO map batch stays within DSO's limits",
+          "details": [
+            "The batch shares its API key with the rest of the LDE, and DSO may withdraw a key that overloads it. A run now starts at most DSO_MAP_MAX_PER_SECOND calls per second (default 5) to all DSO APIs together; the lowest limit DSO publishes is 14.",
+            "When DSO answers 429, the whole run pauses for a minute, or longer if Retry-After says so. At the fourth refusal, or when asked to wait more than three minutes, the run ends as failed and the site keeps showing the last completed run. Calls the LDE makes for its users are not paced (#382)."
+          ]
+        },
+        {
+          "sha": "b5ff03d",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "DSO map: a public quality map of all gemeenten",
+          "details": [
+            "The site behind dso.open-regels.nl, in packages/dso-map-site: a map and a table of one dimension of the quality profile of one DSO activity, for all 342 gemeenten. A side panel shows the full profile of a gemeente. There is no overall score, and every reason for having no value has its own pattern and words.",
+            "Plain TypeScript, OpenLayers and Tailwind, without sign-in, cookies or requests to third parties. Production is deployed by the promotion, after the backend, once its Static Web App and token exist; until then the workflow builds and tests but deploys nothing (#380)."
+          ]
+        },
+        {
+          "sha": "f01a00e",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "Nightly DSO quality batch and its public API",
+          "details": [
+            "The backend of the DSO map: a batch that finds the configured activities of every gemeente in DSO by name and stores their quality profiles. One run at a time, resumable after a restart; a gemeente that fails shows its last successful result, marked with the date.",
+            "Public reads under /v1/dso/map/public, and starting and following a run under /v1/dso/map/runs, for the role and client lde-batch only. The batch runs every night at 01:17 UTC against production, switched on with the promotion of this release (GitHub variable DSO_MAP_NIGHTLY_ENABLED). Settings and the dry run on production are in docs/dso-map.md (#379)."
+          ]
+        }
+      ]
+    },
+    {
+      "format": "commits",
       "version": "2026.11.4",
       "status": "Released",
       "date": "28 nov 2026",
