@@ -245,6 +245,11 @@ jobs:
           echo "[config]" > .deployment
           echo "SCM_DO_BUILD_DURING_DEPLOYMENT = false" >> .deployment
 
+      - name: Wake the deployment service
+        env:
+          PUBLISH_PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE_PROD }}
+        run: node scripts/wake-deploy-service.mjs
+
       - name: Deploy to Azure Web App
         uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3.0.8
         with:
