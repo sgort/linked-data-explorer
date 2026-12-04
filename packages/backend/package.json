@@ -49,7 +49,7 @@
     "libxmljs2": "^0.37.0",
     "n3": "^1.26.0",
     "pg": "^8.23.1",
-    "rdf-validate-shacl": "^0.6.5",
+    "rdf-validate-shacl": "^0.7.0",
     "sparql-http-client": "^2.4.2",
     "winston": "^3.19.0"
   },
@@ -75,7 +75,7 @@
     "ts-jest": "^29.4.15",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.72.2",
+    "typescript-eslint": "^8.73.0",
     "yaml": "2.9.1"
   },
   "nodemonConfig": {
