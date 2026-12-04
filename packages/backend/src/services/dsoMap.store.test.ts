@@ -23,6 +23,7 @@ import {
   findUnfinishedRun,
   finishRun,
   getRun,
+  hasEndedScheduledRun,
   listPendingItems,
   LockLostError,
   readActivitySummaries,
@@ -188,6 +189,16 @@ describe('reading runs', () => {
     const run = { id: 'run-1', env: 'prod', datum: '2026-12-03' };
     mockPoolQuery.mockResolvedValueOnce({ rows: [run] }).mockResolvedValueOnce({ rows: [ITEM] });
     expect(await findUnfinishedRun()).toEqual({ ...run, items: [ITEM] });
+  });
+
+  test.each([
+    [[{ '?column?': 1 }], true],
+    [[], false],
+  ])('hasEndedScheduledRun looks from the time given: %j is %s', async (rows, ended) => {
+    const since = new Date('2026-12-05T01:17:00Z');
+    mockPoolQuery.mockResolvedValue({ rows });
+    expect(await hasEndedScheduledRun(since)).toBe(ended);
+    expect(mockPoolQuery.mock.calls[0][1]).toEqual([since]);
   });
 
   test('listPendingItems asks for that run', async () => {

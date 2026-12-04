@@ -1,20 +1,22 @@
 name: DSO map nightly
 
-# Fills the map behind dso.open-regels.nl: asks the PRODUCTION backend to profile
-# the configured DSO activities for every gemeente, and follows the run to its
-# end. The work itself happens in the backend; this is its clock and its alarm.
+# The map behind dso.open-regels.nl, on PRODUCTION. Two things:
+#
+# - every day: checks that last night's run stored new data. The backend starts
+#   that run itself (services/dsoMap.timer.ts), because GitHub starts scheduled
+#   workflows hours late. For a check that does not matter;
+# - by hand: starts a run, for all gemeenten or some, and follows it to its end.
+#
 # docs/dso-map.md describes the batch, the sign-in and the settings used here.
 #
 # A scheduled workflow runs from the default branch, acc, while the backend it
-# calls is deployed from main. So the schedule does nothing until the repository
-# variable DSO_MAP_NIGHTLY_ENABLED is 'true', which is set once production has
-# the batch, its Keycloak client exists and the dry run has been done. A manual
-# run does not need the variable.
+# looks at is deployed from main. The daily check does nothing until the
+# repository variable DSO_MAP_NIGHTLY_ENABLED is 'true'. A manual run does not
+# need the variable.
 on:
   schedule:
-    # 01:17 UTC: 02:17 in winter and 03:17 in summer, outside office hours
-    # either way. Off the hour, when GitHub's queue is shorter.
-    - cron: '17 1 * * *'
+    # The nightly run starts at 01:17 UTC, or up to three hours later.
+    - cron: '47 4 * * *'
   workflow_dispatch:
     inputs:
       activities:
@@ -35,9 +37,57 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:
+    name: dso-map-check
+    if: github.event_name == 'schedule' && vars.DSO_MAP_NIGHTLY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Reads a public API and checks nothing out.
+    permissions: {}
+    steps:
+      - name: Check that last night's run stored new data
+        env:
+          URL: https://backend.linkeddata.open-regels.nl/v1/dso/map/public/activities
+        run: |
+          set -euo pipefail
+          get() { curl -sSf -m 60 --retry 5 --retry-delay 30 --retry-all-errors "$1"; }
+
+          # The night that should be there. Until 04:30 UTC that is the one before,
+          # so a check that GitHub starts after midnight does not ask too much.
+          night=$(date -u -d '270 minutes ago' +%F)
+          activities=$(get "$URL?level=gemeente")
+          if [ "$(jq '.data | length' <<< "$activities")" = 0 ]; then
+            echo "::error::The backend names no activities"
+            exit 1
+          fi
+
+          bad=0
+          while read -r key; do
+            # Per gemeente: a run by hand for a few of them must not pass for the
+            # night. Not all: a merged gemeente keeps its old results.
+            counts=$(get "$URL/$(jq -rn --arg k "$key" '$k | @uri')?level=gemeente" \
+              | jq -c --arg night "$night" '.data.authorities | {
+                  total: length,
+                  new: map(select(.datum >= $night)) | length,
+                  failed: map(select(.datum >= $night and
+                    (.legalTraceability | .state == "failed" or .staleSince != null))) | length
+                }')
+            echo "$key, night of $night: $counts"
+            if jq -e '.new * 2 <= .total' <<< "$counts" > /dev/null; then
+              echo "::error::No new data for '$key' since $night: the nightly run did not start, or failed"
+              bad=1
+            # Some gemeenten failing is a normal night: they show their last result,
+            # marked as old. All of them failing is an outage.
+            elif jq -e '.failed == .new' <<< "$counts" > /dev/null; then
+              echo "::error::Every gemeente failed for '$key': DSO is unreachable or refuses the API key"
+              bad=1
+            fi
+          done < <(jq -r '.data[].key' <<< "$activities")
+          exit "$bad"
+
   run:
     name: dso-map-run
-    if: github.event_name == 'workflow_dispatch' || vars.DSO_MAP_NIGHTLY_ENABLED == 'true'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     # Calls two APIs and checks nothing out.
@@ -51,7 +101,6 @@ jobs:
           CLIENT_SECRET: ${{ secrets.DSO_MAP_CLIENT_SECRET }}
           ACTIVITIES: ${{ inputs.activities }}
           AUTHORITIES: ${{ inputs.authorities }}
-          TRIGGER: ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
         run: |
           if [ -z "$CLIENT_SECRET" ]; then
             echo "::error::The secret DSO_MAP_CLIENT_SECRET is not set; see docs/dso-map.md"
@@ -60,7 +109,7 @@ jobs:
 
           body=$(jq -cn '
             def list: split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != ""));
-            {trigger: env.TRIGGER}
+            {trigger: "manual"}
             + (env.ACTIVITIES | list | if . == [] then {} else {activities: .} end)
             + (env.AUTHORITIES | list | if . == [] then {} else {authorities: .} end)')
 
