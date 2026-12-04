@@ -2,6 +2,98 @@
   "versions": [
     {
       "format": "commits",
+      "version": "2026.12.1",
+      "status": "Released",
+      "date": "4 dec 2026",
+      "scope": "both",
+      "commits": [
+        {
+          "sha": "feb3225",
+          "author": "Steven Gort",
+          "type": "ci",
+          "subject": "Backend deploys wake Azure's deployment service first",
+          "details": [
+            "App Service puts its deployment service to sleep when it is not used, and it can take about 50 seconds to start. The upload is cut off after a minute: two deploys to acceptance in a row failed with a 503 that way. Both backend workflows now call the service until it answers quickly twice, for at most five minutes, and then deploy either way. They use the publish profile of the deploy itself (#395)."
+          ]
+        },
+        {
+          "sha": "851acd4",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "A script that updates the DSO map on acceptance",
+          "details": [
+            "Acceptance has no nightly run, and the GitHub workflow only calls production. scripts/dso-map-run-acc.sh starts a run on acceptance, for all gemeenten or some, and follows it to its end. It takes no address, and refuses to run when the ones in it are changed to another environment (#394)."
+          ]
+        },
+        {
+          "sha": "a77edd6",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "The backend starts the nightly DSO map run itself",
+          "details": [
+            "GitHub starts scheduled workflows hours late: over 70 runs, the daily dependency audit started a median of 6.6 hours after its time. The map's run would end up in office hours, and on its first night it did not start at all.",
+            "The backend now starts it at DSO_MAP_NIGHTLY_UTC, which is 01:17 on production. Until three hours later it also starts a run that is still due, and resumes one that a restart cut short. Without the setting nothing runs. It needs Always On in App Service, so that Azure does not put the app to sleep.",
+            "The workflow no longer starts the nightly run. Once a day it checks that the run stored new data, when the GitHub variable DSO_MAP_NIGHTLY_ENABLED is true, and it still starts a run by hand (#394)."
+          ]
+        },
+        {
+          "sha": "c64f7a2",
+          "author": "renovate[bot]",
+          "type": "fix",
+          "subject": "Frontend dependencies: bpmn-js 18.33.0 (security)",
+          "details": [
+            "bpmn-js moves from 18.31.1 and diagram-js from 15.29.0 to 15.30.1. They fix a crafted label that could freeze the editor (GHSA-h54p-wcrm-cv7w, medium), labels that moved twice when several elements were moved together, and scrolling over overlays.",
+            "@bpmn-io/properties-panel 3.60.1 keeps the FEEL popup open when a change is committed and remembers its size and position. Development only: @testing-library/user-event, autoprefixer, eslint-plugin-react-refresh and typescript-eslint 8.73.0 (#374)."
+          ]
+        },
+        {
+          "sha": "6f4718c",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "A failed DSO call in the map batch is repeated",
+          "details": [
+            "One 503 from DSO left a gap in a gemeente's profile until the next run. The batch only tried again when a whole activity list or dossier failed, not when one step of a dossier did.",
+            "A call of the batch that gets a server error or no answer is now made once more after five seconds. Calls the LDE makes for its users are not repeated. This fix has been on production since 3 December, ahead of this release (#392, #393)."
+          ]
+        },
+        {
+          "sha": "0b53959",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "typescript-eslint 8.73.0 for the DSO map site",
+          "details": ["Development only (#381)."]
+        },
+        {
+          "sha": "40ddfd4",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Lock file maintenance",
+          "details": [
+            "The refresh of the transitive tree: 69 packages updated, 10 of them runtime, none added, removed or downgraded. Some are the updates of the other pull requests in this release. Every changed version was at least 14 days old.",
+            "dompurify moves to 3.4.18. The advisory GHSA-hrxw-jjj6-2g2j (high) is fixed in 3.5.0, which is too young until 6 December. It only concerns the option SAFE_FOR_TEMPLATES, which neither the LDE nor the form viewer uses, so #378 stays open until then (#376)."
+          ]
+        },
+        {
+          "sha": "8b88ffa",
+          "author": "renovate[bot]",
+          "type": "fix",
+          "subject": "Backend dependencies: rdf-validate-shacl 0.7.0",
+          "details": [
+            "The SHACL validator moves from 0.6.5, with rdf-validate-datatype 0.3.0. It checks some values more strictly: the bounds of xsd:int, the form of xsd:gDay and xsd:gMonthDay, double signs in numbers, and comparisons between values of different types. A file with such a value can now get a finding it did not have before.",
+            "For the 18 example and test files in the repository the results are identical before and after. Development only: typescript-eslint 8.73.0 (#377)."
+          ]
+        },
+        {
+          "sha": "f57b5b6",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "lint-staged 17.6.1",
+          "details": ["Development only (#375)."]
+        }
+      ]
+    },
+    {
+      "format": "commits",
       "version": "2026.12.0",
       "status": "Released",
       "date": "3 dec 2026",
