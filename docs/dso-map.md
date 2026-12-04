@@ -45,6 +45,12 @@ before the next night. GitHub does not start it, because it starts scheduled
 workflows hours late: our daily audit, over 70 days in the autumn of 2026, a median of
 6.6 hours. App Service must keep the app awake, so **Always On** has to be on.
 
+**Acceptance** has no nightly run: leave `DSO_MAP_NIGHTLY_UTC` empty there. It reads DSO
+production too, so a nightly run would double our calls. To bring
+https://acc.dso.open-regels.nl up to date, run `bash scripts/dso-map-run-acc.sh`, with
+gemeente codes to limit it. It needs the secret of `lde-batch` in acceptance's Keycloak,
+and refuses to run against production.
+
 **The daily check.** `dso-map-nightly.yml` reads the public map once a day, and turns
 red when last night's run did not store new data or when every gemeente failed. It
 reads only what is public; the reason is in the backend log and in
