@@ -437,6 +437,11 @@ describe('DSO map batch', () => {
     expect(loadConfig({ DSO_MAP_MAX_PER_SECOND: '2' }).dsoMap.maxPerSecond).toBe(2);
   });
 
+  test('starts no nightly run by itself, unless given a time', () => {
+    expect(loadConfig({ DSO_MAP_NIGHTLY_UTC: '' }).dsoMap.nightlyUtc).toBe('');
+    expect(loadConfig({ DSO_MAP_NIGHTLY_UTC: '01:17' }).dsoMap.nightlyUtc).toBe('01:17');
+  });
+
   test.each(['0', '-1', 'many'])('a concurrency of %s falls back to 2', (value) => {
     expect(loadConfig({ DSO_MAP_CONCURRENCY: value }).dsoMap.concurrency).toBe(2);
   });

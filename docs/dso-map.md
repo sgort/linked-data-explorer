@@ -11,17 +11,18 @@ The profile itself is described in
 
 ## How it works
 
-| Part                | Where                                                             |
-| ------------------- | ----------------------------------------------------------------- |
-| Activities profiled | `packages/backend/config/dso-map-activities.json`, changed by PR  |
-| Gemeenten and OINs  | `packages/backend/config/dso-authorities.json`                    |
-| Batch               | `services/dsoMap.service.ts`, SQL in `services/dsoMap.store.ts`   |
-| Map states          | `services/mapCell.service.ts`                                     |
-| Tables and view     | `dso_map_run`, `dso_map_item`, `dso_map_result`, `dso_map_latest` |
-| Public reads        | `GET /v1/dso/map/public/activities…`                              |
-| Start and follow    | `POST /v1/dso/map/runs`, `GET /v1/dso/map/runs/{id}`              |
-| Site                | `packages/dso-map-site`, see its README                           |
-| Clock               | `.github/workflows/dso-map-nightly.yml`                           |
+| Part                | Where                                                                |
+| ------------------- | -------------------------------------------------------------------- |
+| Activities profiled | `packages/backend/config/dso-map-activities.json`, changed by PR     |
+| Gemeenten and OINs  | `packages/backend/config/dso-authorities.json`                       |
+| Batch               | `services/dsoMap.service.ts`, SQL in `services/dsoMap.store.ts`      |
+| Map states          | `services/mapCell.service.ts`                                        |
+| Tables and view     | `dso_map_run`, `dso_map_item`, `dso_map_result`, `dso_map_latest`    |
+| Public reads        | `GET /v1/dso/map/public/activities…`                                 |
+| Start and follow    | `POST /v1/dso/map/runs`, `GET /v1/dso/map/runs/{id}`                 |
+| Site                | `packages/dso-map-site`, see its README                              |
+| Clock               | `services/dsoMap.timer.ts`                                           |
+| Daily check         | `.github/workflows/dso-map-nightly.yml`, also to start a run by hand |
 
 `dso-authorities.json` is the frontend's `dsoAuthorities.json`, copied because the
 deployed backend holds `packages/backend` only. `npm run authorities:generate`
@@ -34,8 +35,27 @@ _failed_: a name cannot be proven absent on a partial list.
 
 **One run at a time**, guarded by a PostgreSQL advisory lock. A run works through
 its pending items. When App Service restarts halfway, the run stays `running`
-with `active: false`; the same request on the same day resumes it, and the
-workflow does that by itself. Any other request closes it as failed.
+with `active: false`; the same request on the same day resumes it. The timer and
+the workflow do that by themselves. Any other request closes it as failed.
+
+**When it runs.** The production backend starts the nightly run itself, at
+`DSO_MAP_NIGHTLY_UTC`. Until three hours later it also starts a run that is still
+due, and resumes one that a restart cut short. A run that failed is not repeated
+before the next night. GitHub does not start it, because it starts scheduled
+workflows hours late: our daily audit, over 70 days in the autumn of 2026, a median of
+6.6 hours. App Service must keep the app awake, so **Always On** has to be on.
+
+**Acceptance** has no nightly run: leave `DSO_MAP_NIGHTLY_UTC` empty there. It reads DSO
+production too, so a nightly run would double our calls. To bring
+https://acc.dso.open-regels.nl up to date, run `bash scripts/dso-map-run-acc.sh`, with
+gemeente codes to limit it. It needs the secret of `lde-batch` in acceptance's Keycloak,
+and refuses to run against production.
+
+**The daily check.** `dso-map-nightly.yml` reads the public map once a day, and turns
+red when last night's run did not store new data or when every gemeente failed. It
+reads only what is public; the reason is in the backend log and in
+`dso_map_run.error`. Its cron has to stay behind the three hours above: when
+`DSO_MAP_NIGHTLY_UTC` changes, change the cron and the `270 minutes` in the check too.
 
 **Failures.** A call to DSO that gets a server error or no answer is made once more,
 after five seconds. When one step of a dossier still fails, the dimensions that depend
@@ -60,10 +80,12 @@ database; the script says how.
 
 ## Settings
 
-Backend App Service, all optional:
+Backend App Service, all optional. On production `DSO_MAP_NIGHTLY_UTC` is `01:17`, and
+_Always On_ is on (Configuration → General settings):
 
 | Setting                  | Default     | Meaning                                               |
 | ------------------------ | ----------- | ----------------------------------------------------- |
+| `DSO_MAP_NIGHTLY_UTC`    | —           | Time of the nightly run, `HH:MM` in UTC; empty is off |
 | `DSO_MAP_CONCURRENCY`    | `2`         | Gemeenten worked on at the same time                  |
 | `DSO_MAP_MAX_PER_SECOND` | `5`         | Calls per second, to all DSO APIs together            |
 | `DSO_MAP_ROLE`           | `lde-batch` | Realm role that may start runs                        |
@@ -76,7 +98,7 @@ GitHub repository:
 | -------- | ------------------------- | ---------------------------------------------- |
 | Secret   | `DSO_MAP_CLIENT_SECRET`   | The Keycloak client's secret                   |
 | Variable | `DSO_MAP_CLIENT_ID`       | Only when the client is not called `lde-batch` |
-| Variable | `DSO_MAP_NIGHTLY_ENABLED` | `true` turns the schedule on; set it last      |
+| Variable | `DSO_MAP_NIGHTLY_ENABLED` | `true` turns the daily check on; set it last   |
 
 Keycloak, realm `ronl`, production. `scripts/keycloak-add-dso-map-client.sh` in
 `ronl-business-api` creates all of it and prints the client secret:
@@ -96,7 +118,7 @@ open any author route.
 ## Dry run on production
 
 One activity, concurrency 2, started by hand. It measures how long a run takes
-and what it asks of DSO, before the schedule is turned on. At most 342 activity
+and what it asks of DSO, before the nightly run is turned on. At most 342 activity
 lists and one dossier per gemeente that publishes the activity.
 
 **Before**
@@ -104,7 +126,7 @@ lists and one dossier per gemeente that publishes the activity.
 1. The backend release with the batch is on production: `/v1/health` names it, and
    `/v1/dso/map/public/activities` answers with one activity and `"datum": null`.
 2. The Keycloak client, role and GitHub secret above exist.
-   `DSO_MAP_NIGHTLY_ENABLED` is **not** set.
+   `DSO_MAP_NIGHTLY_UTC` is **not** set.
 3. `DSO_MAP_CONCURRENCY` and `DSO_MAP_MAX_PER_SECOND` are unset, so 2 and 5. Only one activity is configured.
 4. Pick a quiet moment, outside office hours if possible, and no deploy planned.
 
@@ -156,4 +178,9 @@ lists and one dossier per gemeente that publishes the activity.
 9. Decide on `DSO_MAP_CONCURRENCY` and `DSO_MAP_MAX_PER_SECOND`, and tell DSO about
    the nightly run. Ask whether their limits are per key or for all users. The
    workflow stops watching after 350 minutes, so a run must stay well below that.
-10. Set `DSO_MAP_NIGHTLY_ENABLED` to `true`.
+10. Turn on _Always On_, set `DSO_MAP_NIGHTLY_UTC` to `01:17`, and restart the app. The
+    log says `nightly run is on`.
+11. After the first night, set `DSO_MAP_NIGHTLY_ENABLED` to `true`.
+
+To stop the nightly runs, remove `DSO_MAP_NIGHTLY_UTC` and restart the app. That also
+stops a run under way.
