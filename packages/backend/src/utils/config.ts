@@ -197,6 +197,8 @@ export const config = {
       .split(',')
       .map((c) => c.trim())
       .filter(Boolean),
+    /** When the backend starts the nightly run, HH:MM in UTC. Empty: it does not. */
+    nightlyUtc: process.env.DSO_MAP_NIGHTLY_UTC || '',
     /** Gemeenten worked on at the same time. Small: DSO is a shared service. */
     concurrency: positiveInt(process.env.DSO_MAP_CONCURRENCY, 2),
     /** Calls per second to all DSO APIs together. Their lowest limit is 14, for the RTR. */

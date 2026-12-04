@@ -218,6 +218,13 @@ async function main() {
   );
   check('the same request resumes it, and stores nothing twice');
 
+  const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000);
+  assert.equal(await store.hasEndedScheduledRun(minutesAgo(10)), true);
+  assert.equal(await store.hasEndedScheduledRun(minutesAgo(-10)), false);
+  await pool.query(`UPDATE dso_map_run SET status = 'running' WHERE id = $1`, [cutShort]);
+  assert.equal(await store.hasEndedScheduledRun(minutesAgo(10)), false);
+  check('the timer tells a scheduled run that ended from one that did not');
+
   await pool.query('TRUNCATE dso_map_result, dso_map_item, dso_map_run');
   await pool.end();
 }

@@ -1,7 +1,8 @@
 // packages/backend/src/routes/dsoMap.routes.ts
 //
-// Starts and follows the DSO map's nightly batch. Called by
-// .github/workflows/dso-map-nightly.yml.
+// Starts and follows a run of the DSO map's batch by hand. Called by
+// .github/workflows/dso-map-nightly.yml. The nightly run is started by the
+// backend itself, in services/dsoMap.timer.ts.
 
 import { Request, Response, Router } from 'express';
 

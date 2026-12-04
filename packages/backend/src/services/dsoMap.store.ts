@@ -200,6 +200,16 @@ export async function findUnfinishedRun(): Promise<UnfinishedRun | null> {
   return { ...rows[0], items: items.rows };
 }
 
+/** Whether a scheduled run that started after `since` has ended, completed or failed. */
+export async function hasEndedScheduledRun(since: Date): Promise<boolean> {
+  const { rows } = await db().query(
+    `SELECT 1 FROM dso_map_run
+     WHERE trigger = 'schedule' AND status <> 'running' AND started_at >= $1 LIMIT 1`,
+    [since]
+  );
+  return rows.length > 0;
+}
+
 export async function listPendingItems(runId: string): Promise<MapItem[]> {
   const { rows } = await db().query<MapItem>(
     `SELECT ${ITEM_COLUMNS} FROM dso_map_item WHERE run_id = $1 AND status = 'pending'`,
