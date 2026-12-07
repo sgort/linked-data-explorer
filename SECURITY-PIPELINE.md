@@ -35,7 +35,7 @@ two together.
 | `actions/upload-artifact`      | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` | v7.0.2           |
 | `Azure/static-web-apps-deploy` | `4d27395796ac319302594769cfe812bd207490b1` | v1 (branch head) |
 | `azure/webapps-deploy`         | `02a81bead70021f5284939794bcec79c271ab383` | v3.0.8           |
-| `zizmorcore/zizmor-action`     | `45d7276c9ca790aabd705e31ca99c6185c3e76dd` | v0.8.1           |
+| `zizmorcore/zizmor-action`     | `a818f16177a5395fc11d3c73577caabaa7119391` | v0.9.1           |
 
 `zizmor 1.29.0` reports **0 findings** across all fifteen workflows (offline, as
 CI runs it, with the suppressions in `.github/zizmor.yml`; re-run on
