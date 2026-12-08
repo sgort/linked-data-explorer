@@ -349,9 +349,17 @@ than floating. `renovate.json` supplies the other half:
   itself, since #119. Renovate's `minimumReleaseAge` covers only the updates
   Renovate proposes. Lock-file maintenance hands the refresh to npm, which is
   where the transitive tree moves, and Renovate documents that its own cooldown
-  cannot apply there. For its own update pull requests Renovate uses whichever
-  cutoff is stricter, and if npm answers `ETARGET` on a security fix it retries
-  without the cutoff. Two limits, both measured: `npm ci` ignores the setting on
+  cannot apply there. With this key present Renovate passes npm no `--before`
+  of its own and leaves the cutoff to npm, on its update pull requests and on
+  lock-file maintenance (`lib/modules/manager/npm/post-update/npm.ts`, since
+  renovatebot/renovate#43187). Until #373 this said Renovate takes the stricter
+  of two cutoffs and retries without one on `ETARGET`: the first applies only to
+  a `before=` key, and the retry only drops a `--before` Renovate passed itself.
+  **So the fast lane above stops at npm** for a fix younger than 14 days:
+  Renovate raises the pull request without waiting, npm refuses the version, and
+  Renovate does not retry. Update the lockfile on that branch by hand with
+  `npm install <package>@<version> --min-release-age=0`, and say why in the pull
+  request. Two limits, both measured: `npm ci` ignores the setting on
   purpose, and npm older than 11.10 ignores it without a warning. The second
   covers Node 22's bundled npm 10, so `scripts/check-deps.sh` warns about it at
   dev-server start and push.
