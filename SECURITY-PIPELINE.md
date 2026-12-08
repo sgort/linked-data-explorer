@@ -452,19 +452,21 @@ here is enforced by being written down. It is written down because otherwise the
 only account of what gates `acc` and `main` lives in a settings page nobody reads
 until something is already stuck.
 
-| Ruleset                 | Id         | Ref               | Required checks                                                                      | Merge methods |
-| ----------------------- | ---------- | ----------------- | ------------------------------------------------------------------------------------ | ------------- |
-| `acc supply-chain gate` | `21794157` | `refs/heads/acc`  | `audit`, `scan`, `deploy`, `Build and Deploy Frontend`, `Build and Deploy ROPA Site` | merge only    |
-| `main promotion gate`   | `22630654` | `refs/heads/main` | `audit`, `scan`                                                                      | merge only    |
+| Ruleset                 | Id         | Ref               | Required checks                                                                                                                          | Merge methods |
+| ----------------------- | ---------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `acc supply-chain gate` | `21794157` | `refs/heads/acc`  | `audit`, `scan`, `deploy`, `Build and Deploy Frontend`, `Build and Deploy ROPA Site`, `Build and Deploy DSO Map Site`, `lockfile-review` | merge only    |
+| `main promotion gate`   | `22630654` | `refs/heads/main` | `audit`, `scan`                                                                                                                          | merge only    |
 
 `audit` is `zizmor.yml`; `scan` is `semgrep.yml`, added to both on 2026-09-11.
 Both workflows trigger on `pull_request` with no branch or path filter, which is
 what makes them safe to require: neither can go missing on any base.
 
-The three build checks on `acc` were added for #119, so a red build or test run
-blocks a merge — a dependency pull request above all. They are the jobs of
-`azure-backend-acc.yml`, `azure-frontend-acc.yml` and `azure-ropa-site-acc.yml`,
-whose `pull_request` triggers used to be path-filtered. A workflow its trigger
+The build checks on `acc` make a red build or test run block a merge — a
+dependency pull request above all. Three were added for #119: the jobs of
+`azure-backend-acc.yml`, `azure-frontend-acc.yml` and `azure-ropa-site-acc.yml`.
+The fourth, `Build and Deploy DSO Map Site` of `azure-dso-map-site-acc.yml`, was
+added on 8 December 2026 (#398); its workflow had the `changes` job below from the start.
+The first three had path-filtered `pull_request` triggers. A workflow its trigger
 filters out reports no check, and a required check that never reports blocks
 forever, so the filter moved into a `changes` job in each workflow (#184): the
 build job is skipped on an unrelated pull request, and a skipped job counts as
@@ -595,8 +597,8 @@ still fails loudly on a bad reference, a missing secret or an unsatisfiable
 The `dso-map-site` token is the one secret declared `required: false`. Its Static
 Web App is created by hand after the workflow exists, and until the token is
 there the job builds and tests, warns, and deploys nothing. Its build check,
-`Build and Deploy DSO Map Site`, can be added to the `acc` ruleset once it has
-reported on a pull request.
+`Build and Deploy DSO Map Site`, has been required on `acc` since 8 December 2026
+(#398), once it had reported on pull requests.
 
 The deploy workflows keep their own `workflow_dispatch` (backend) and
 `pull_request` (the sites) triggers. The preview a promotion pull request
