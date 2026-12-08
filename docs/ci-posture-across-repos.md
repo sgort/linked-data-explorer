@@ -200,18 +200,18 @@ to absorb a slip — a third's margin is borrowed from other test files (§3).
 and two Static Web Apps.** Eleven workflows, the most of the three until RONL
 Business API overtook it.
 
-|                     |                                                                                                                                      |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Deploy target       | App Service (backend) + Static Web Apps (frontend, ROPA site)                                                                        |
-| App Service runtime | `NODE\|24-lts` both tiers, read from Azure 27 September 2026 and again on 30 September                                               |
-| Node                | `.nvmrc` `24.21.0` for five workflows; the same `24.21.0` literal in three more                                                      |
-| Coverage floor      | 2 runners — `packages/backend/jest.config.js`, `packages/frontend/vite.config.ts`                                                    |
-| Pinned references   | 33                                                                                                                                   |
-| `acc` ruleset       | `21794157` — 4 rules, checks `audit`, `scan`, `deploy`, `Build and Deploy Frontend`, `Build and Deploy ROPA Site`, `lockfile-review` |
-| `main` ruleset      | `22630654` — 4 rules, checks `audit`, `scan`                                                                                         |
-| On a clock          | `dependency-audit.yml`, daily, both branches                                                                                         |
-| At a release        | `sbom.yml` — strict on the release pull request, presence on a push to `main`                                                        |
-| Outside CI          | `check-mirror.sh`, `check-deps.sh` — **no `check-previews.sh`**                                                                      |
+|                     |                                                                                                                                                                       |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deploy target       | App Service (backend) + Static Web Apps (frontend, ROPA site)                                                                                                         |
+| App Service runtime | `NODE\|24-lts` both tiers, read from Azure 27 September 2026 and again on 30 September                                                                                |
+| Node                | `.nvmrc` `24.21.0` for five workflows; the same `24.21.0` literal in three more                                                                                       |
+| Coverage floor      | 2 runners — `packages/backend/jest.config.js`, `packages/frontend/vite.config.ts`                                                                                     |
+| Pinned references   | 33                                                                                                                                                                    |
+| `acc` ruleset       | `21794157` — 4 rules, checks `audit`, `scan`, `deploy`, `Build and Deploy Frontend`, `Build and Deploy ROPA Site`, `Build and Deploy DSO Map Site`, `lockfile-review` |
+| `main` ruleset      | `22630654` — 4 rules, checks `audit`, `scan`                                                                                                                          |
+| On a clock          | `dependency-audit.yml`, daily, both branches                                                                                                                          |
+| At a release        | `sbom.yml` — strict on the release pull request, presence on a push to `main`                                                                                         |
+| Outside CI          | `check-mirror.sh`, `check-deps.sh` — **no `check-previews.sh`**                                                                                                       |
 
 **Its Node version was two until 30 September.** Five workflows read `.nvmrc`
 (`24.21.0`) and `zizmor.yml` carries the same number as a literal, but
