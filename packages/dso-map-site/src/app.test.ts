@@ -88,6 +88,17 @@ it('says at the top which build this is, also when there are no data', async () 
   expect(build.querySelector('[title]')?.getAttribute('title')).toBe('cf5ba1b0');
 });
 
+it('gives a contact address in the header, also when there are no data', async () => {
+  api.activities.mockRejectedValue(new Error('HTTP 503'));
+  await start();
+  const link = find<HTMLAnchorElement>('header a[href^="mailto:"]');
+  expect(link.getAttribute('href')).toBe('mailto:info@open-regels.nl');
+  expect(link.textContent).toBe('info@open-regels.nl');
+  expect(find('header').textContent).toContain(
+    'Hoe leesbaar zijn de toepasbare regels per gemeente? Vragen of opmerkingen? info@open-regels.nl'
+  );
+});
+
 it('repaints for another rule set and dimension, and keeps both in the URL', async () => {
   await start();
   button('Indieningsvereisten').click();
