@@ -35,7 +35,7 @@ two together.
 | `actions/upload-artifact`      | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` | v7.0.2           |
 | `Azure/static-web-apps-deploy` | `4d27395796ac319302594769cfe812bd207490b1` | v1 (branch head) |
 | `azure/webapps-deploy`         | `02a81bead70021f5284939794bcec79c271ab383` | v3.0.8           |
-| `zizmorcore/zizmor-action`     | `45d7276c9ca790aabd705e31ca99c6185c3e76dd` | v0.8.1           |
+| `zizmorcore/zizmor-action`     | `1b4550e929643b8b26a62303c6bd64814271a4f1` | v0.9.2           |
 
 `zizmor 1.29.0` reports **0 findings** across all fifteen workflows (offline, as
 CI runs it, with the suppressions in `.github/zizmor.yml`; re-run on
@@ -349,9 +349,17 @@ than floating. `renovate.json` supplies the other half:
   itself, since #119. Renovate's `minimumReleaseAge` covers only the updates
   Renovate proposes. Lock-file maintenance hands the refresh to npm, which is
   where the transitive tree moves, and Renovate documents that its own cooldown
-  cannot apply there. For its own update pull requests Renovate uses whichever
-  cutoff is stricter, and if npm answers `ETARGET` on a security fix it retries
-  without the cutoff. Two limits, both measured: `npm ci` ignores the setting on
+  cannot apply there. With this key present Renovate passes npm no `--before`
+  of its own and leaves the cutoff to npm, on its update pull requests and on
+  lock-file maintenance (`lib/modules/manager/npm/post-update/npm.ts`, since
+  renovatebot/renovate#43187). Until #373 this said Renovate takes the stricter
+  of two cutoffs and retries without one on `ETARGET`: the first applies only to
+  a `before=` key, and the retry only drops a `--before` Renovate passed itself.
+  **So the fast lane above stops at npm** for a fix younger than 14 days:
+  Renovate raises the pull request without waiting, npm refuses the version, and
+  Renovate does not retry. Update the lockfile on that branch by hand with
+  `npm install <package>@<version> --min-release-age=0`, and say why in the pull
+  request. Two limits, both measured: `npm ci` ignores the setting on
   purpose, and npm older than 11.10 ignores it without a warning. The second
   covers Node 22's bundled npm 10, so `scripts/check-deps.sh` warns about it at
   dev-server start and push.
@@ -452,19 +460,21 @@ here is enforced by being written down. It is written down because otherwise the
 only account of what gates `acc` and `main` lives in a settings page nobody reads
 until something is already stuck.
 
-| Ruleset                 | Id         | Ref               | Required checks                                                                      | Merge methods |
-| ----------------------- | ---------- | ----------------- | ------------------------------------------------------------------------------------ | ------------- |
-| `acc supply-chain gate` | `21794157` | `refs/heads/acc`  | `audit`, `scan`, `deploy`, `Build and Deploy Frontend`, `Build and Deploy ROPA Site` | merge only    |
-| `main promotion gate`   | `22630654` | `refs/heads/main` | `audit`, `scan`                                                                      | merge only    |
+| Ruleset                 | Id         | Ref               | Required checks                                                                                                                          | Merge methods |
+| ----------------------- | ---------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `acc supply-chain gate` | `21794157` | `refs/heads/acc`  | `audit`, `scan`, `deploy`, `Build and Deploy Frontend`, `Build and Deploy ROPA Site`, `Build and Deploy DSO Map Site`, `lockfile-review` | merge only    |
+| `main promotion gate`   | `22630654` | `refs/heads/main` | `audit`, `scan`                                                                                                                          | merge only    |
 
 `audit` is `zizmor.yml`; `scan` is `semgrep.yml`, added to both on 2026-09-11.
 Both workflows trigger on `pull_request` with no branch or path filter, which is
 what makes them safe to require: neither can go missing on any base.
 
-The three build checks on `acc` were added for #119, so a red build or test run
-blocks a merge — a dependency pull request above all. They are the jobs of
-`azure-backend-acc.yml`, `azure-frontend-acc.yml` and `azure-ropa-site-acc.yml`,
-whose `pull_request` triggers used to be path-filtered. A workflow its trigger
+The build checks on `acc` make a red build or test run block a merge — a
+dependency pull request above all. Three were added for #119: the jobs of
+`azure-backend-acc.yml`, `azure-frontend-acc.yml` and `azure-ropa-site-acc.yml`.
+The fourth, `Build and Deploy DSO Map Site` of `azure-dso-map-site-acc.yml`, was
+added on 8 December 2026 (#398); its workflow had the `changes` job below from the start.
+The first three had path-filtered `pull_request` triggers. A workflow its trigger
 filters out reports no check, and a required check that never reports blocks
 forever, so the filter moved into a `changes` job in each workflow (#184): the
 build job is skipped on an unrelated pull request, and a skipped job counts as
@@ -595,8 +605,8 @@ still fails loudly on a bad reference, a missing secret or an unsatisfiable
 The `dso-map-site` token is the one secret declared `required: false`. Its Static
 Web App is created by hand after the workflow exists, and until the token is
 there the job builds and tests, warns, and deploys nothing. Its build check,
-`Build and Deploy DSO Map Site`, can be added to the `acc` ruleset once it has
-reported on a pull request.
+`Build and Deploy DSO Map Site`, has been required on `acc` since 8 December 2026
+(#398), once it had reported on pull requests.
 
 The deploy workflows keep their own `workflow_dispatch` (backend) and
 `pull_request` (the sites) triggers. The preview a promotion pull request

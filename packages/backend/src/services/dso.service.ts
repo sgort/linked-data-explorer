@@ -647,19 +647,49 @@ function ensureOutputTypeRefs(xml: string): string {
 }
 
 /**
+ * Name the `<output>` of a single-output decision table after its decision's
+ * result `<variable>`, when it has no name. Operaton keys a decision result by
+ * output name: an unnamed column evaluates to a result keyed `null`, which the
+ * REST API answers with an empty list or a 400 ("Null key for a Map"). A table
+ * with several outputs is left alone; nothing says which one is the result.
+ * Runs after `sanitizeFeelNames`, so the name is the FEEL-safe one.
+ */
+function ensureOutputNames(xml: string): string {
+  return xml.replace(
+    /<(?:\w+:)?decision\b[^>]*>[\s\S]*?<\/(?:\w+:)?decision>/g,
+    (decBlock: string) => {
+      const variable = decBlock.match(/<(?:\w+:)?variable\b[^>]*\sname="([^"]*)"/);
+      const outputs = decBlock.match(/<(?:\w+:)?output\b[^>]*>/g) ?? [];
+      if (!variable || outputs.length !== 1) return decBlock;
+      return decBlock.replace(
+        /<((?:\w+:)?output)\b((?:\s[^>]*?)?)(\s*\/?)>/,
+        (full, tag: string, attrs: string, close: string) => {
+          if (/\sname\s*=/.test(attrs)) return full;
+          return `<${tag}${attrs} name="${variable[1]}"${close}>`;
+        }
+      );
+    }
+  );
+}
+
+/**
  * Normalises an STTR-extracted DMN so it both transforms AND evaluates on
  * Operaton/Camunda. The Sogelink STTR Builder emits DMN the engine rejects
  * (`ENGINE-22004`) and that, once deployable, still fails to evaluate. Fixes,
  * verified against operaton.open-regels.nl:
  *
  *   1. DMN version: rewrite the four spec namespaces `…/20180521/…` (DMN 1.2)
- *      → `…/20191111/…` (DMN 1.3); the engine only transforms 1.3.
+ *      → `…/20191111/…` (DMN 1.3); the engine does not transform 1.2. DMN 1.1
+ *      (`…/20151101/dmn.xsd`, the RuleArts exports) is left as it is: Operaton
+ *      2.1.5 deploys and evaluates it (#388).
  *   2. Missing ids: inject `id` on `<input>` / `<inputExpression>` (engine rejects
  *      inputs without one).
  *   3. FEEL-safe names: rename `<variable>` names and their `<inputExpression>`
  *      references to valid FEEL identifiers — without this the DMN deploys but
  *      fails to evaluate (hyphens parse as subtraction, spaces as separators).
  *   4. Output types: give untyped `<output>` columns a `typeRef` (BIZ-004).
+ *      Output names: name the column of a single-output table after the
+ *      decision's result variable, so the decision evaluates to a usable result.
  *   5. History TTL: declare the `camunda` namespace and stamp
  *      `camunda:historyTimeToLive` on each `<decision>`; this Operaton enforces
  *      HTTL at deploy. With this the extracted DMN is deploy-ready as handed off
@@ -697,6 +727,7 @@ export function normalizeDmnForOperaton(dmn: string): string {
 
   // 4. Ensure output columns are typed (BIZ-004).
   out = ensureOutputTypeRefs(out);
+  out = ensureOutputNames(out);
 
   // 5. Stamp camunda:historyTimeToLive so the DMN deploys as handed off.
   out = ensureHistoryTimeToLive(out);

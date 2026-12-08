@@ -186,11 +186,21 @@ the *same* upstream endpoint and differ only in what LDE does with the XML:
 | Extract DMN | `GET /v1/dso/toepasbare-regels/:id/dmn` | `extractDmnFromSttr` — pulls the embedded `<definitions>` and normalises it for Operaton |
 | Form scaffold | `GET /v1/dso/toepasbare-regels/:id/form-scaffold?formId` | `extractFormScaffoldFromSttr` — parses `uitv:uitvoeringsregels` into a form-js schema |
 
-**DMN normalisation** (`normalizeDmnForOperaton`) applies five fixes that make
+**DMN normalisation** (`normalizeDmnForOperaton`) applies six fixes that make
 Sogelink STTR Builder output both deployable and evaluatable: DMN 1.2 → 1.3
 namespaces; injected `id` on `<input>`/`<inputExpression>`; FEEL-safe `<variable>`
 names with rewritten `<inputExpression>` references; `typeRef` on untyped outputs
-(BIZ-004); and `camunda:historyTimeToLive="180"` per decision.
+(BIZ-004); a `name` on the output of a single-output table, taken from the
+decision result variable; and `camunda:historyTimeToLive="180"` per decision.
+
+DMN 1.1 (`http://www.omg.org/spec/DMN/20151101/dmn.xsd`) keeps its namespace.
+The RuleArts exports on DSO production use it, under the `semantic:` prefix:
+for example 15650 (Groningen), 37223 (Stadskanaal) and 17624 (Heerenveen),
+"Indieningsvereisten" for "Boom kappen of houtopstand vellen". Operaton 2.1.5
+deploys them as they are. Their output columns have no name, and an unnamed
+output evaluates to a result keyed `null`: an empty answer from the REST API, or
+a 400 ("Null key for a Map"). With the output names added, all three deploy and
+evaluate (#388, checked on 8 December 2026).
 
 **Form scaffold** maps STTR question types to form-js fields — `boolean` → checkbox,
 `list` → select (options from `uitv:optie`), `number` → number, `inter:inputType=textarea`

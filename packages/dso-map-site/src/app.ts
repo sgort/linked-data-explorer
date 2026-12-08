@@ -194,7 +194,12 @@ export async function startApp(root: HTMLElement, deps: Dependencies): Promise<v
       h(
         'span',
         { class: 'text-xs text-slate-500' },
-        'Hoe leesbaar zijn de toepasbare regels per gemeente?'
+        'Hoe leesbaar zijn de toepasbare regels per gemeente? Vragen of opmerkingen? ',
+        h(
+          'a',
+          { href: 'mailto:info@open-regels.nl', class: 'text-blue-700 underline' },
+          'info@open-regels.nl'
+        )
       ),
       h(
         'div',

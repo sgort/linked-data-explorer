@@ -1,6 +1,6 @@
 {
   "name": "linked-data-explorer-monorepo",
-  "version": "2026.12.1",
+  "version": "2026.12.2",
   "private": true,
   "description": "Monorepo for Linked Data Explorer - RONL DMN Orchestration Platform",
   "workspaces": [
@@ -36,7 +36,7 @@
   "devDependencies": {
     "concurrently": "^10.0.7",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.1"
+    "lint-staged": "^17.6.2"
   },
   "lint-staged": {
     "packages/frontend/**/*.{js,jsx,ts,tsx,json,css,md}": [
