@@ -667,6 +667,68 @@ describe('normalizeDmnForOperaton', () => {
     expect(out).not.toContain('typeRef="boolean" typeRef');
   });
 
+  test('names the only output column after the decision result variable', () => {
+    const out = normalizeDmnForOperaton(
+      '<definitions><decision id="d"><variable name="uitkomst" typeRef="boolean" />' +
+        '<decisionTable><output id="o1" typeRef="boolean" /></decisionTable></decision></definitions>'
+    );
+
+    expect(out).toContain('<output id="o1" typeRef="boolean" name="uitkomst" />');
+  });
+
+  test('uses the FEEL-safe result variable name for the output column', () => {
+    const out = normalizeDmnForOperaton(
+      '<definitions><decision id="d"><variable name="aantal bomen" />' +
+        '<decisionTable><output id="o1" /></decisionTable></decision></definitions>'
+    );
+
+    expect(out).toMatch(/<output id="o1"[^>]*\sname="aantal_bomen"/);
+    expect(out).not.toMatch(/<output[^>]*name="aantal bomen"/);
+  });
+
+  test('leaves an output column that already has a name alone', () => {
+    const out = normalizeDmnForOperaton(
+      '<definitions><decision id="d"><variable name="uitkomst" />' +
+        '<decisionTable><output id="o1" name="eigen" /></decisionTable></decision></definitions>'
+    );
+
+    expect(out).toContain('name="eigen"');
+    expect(out).not.toMatch(/<output[^>]*name="uitkomst"/);
+  });
+
+  test('does not name the columns of a table with several outputs', () => {
+    const out = normalizeDmnForOperaton(
+      '<definitions><decision id="d"><variable name="uitkomst" />' +
+        '<decisionTable><output id="o1" /><output id="o2" /></decisionTable></decision></definitions>'
+    );
+
+    expect(out).not.toMatch(/<output[^>]*\sname=/);
+  });
+
+  test('makes a RuleArts DMN 1.1 export evaluable and keeps it DMN 1.1', () => {
+    // The shape of the "Indieningsvereisten Vergunning - Houtopstand vellen"
+    // exports on DSO production (15650, 37223, 17624): DMN 1.1 under the
+    // `semantic:` prefix, unnamed output columns. Operaton 2.1.5 deploys them
+    // as they are, but a decision whose output has no name evaluates to a
+    // result keyed `null`: an empty answer, or a 400 from the REST API.
+    const out = normalizeDmnForOperaton(
+      '<semantic:definitions xmlns:semantic="http://www.omg.org/spec/DMN/20151101/dmn.xsd" ' +
+        'xmlns:feel="http://www.omg.org/spec/FEEL/20140401" id="_9227447">' +
+        '<semantic:decision id="_46688_BizRule" name="aantal houtopstanden beantwoord CR">' +
+        '<semantic:variable id="_v1" name="aantal houtopstanden beantwoord CR" typeRef="feel:boolean"/>' +
+        '<semantic:decisionTable hitPolicy="FIRST">' +
+        '<semantic:input><semantic:inputExpression typeRef="feel:number">' +
+        '<semantic:text>aantal houtopstanden UR</semantic:text></semantic:inputExpression></semantic:input>' +
+        '<semantic:output id="_4296305"  typeRef="feel:boolean"/>' +
+        '</semantic:decisionTable></semantic:decision></semantic:definitions>'
+    );
+
+    expect(out).toContain('http://www.omg.org/spec/DMN/20151101/dmn.xsd');
+    expect(out).toMatch(
+      /<semantic:output id="_4296305"\s+typeRef="feel:boolean" name="aantal_houtopstanden_beantwoord_CR"\/>/
+    );
+  });
+
   test('stamps a history TTL on every decision so the deploy is accepted', () => {
     const out = normalizeDmnForOperaton(
       '<definitions><decision id="d1"></decision><decision id="d2"></decision></definitions>'
