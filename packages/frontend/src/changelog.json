@@ -2,6 +2,129 @@
   "versions": [
     {
       "format": "commits",
+      "version": "2026.12.2",
+      "status": "Released",
+      "date": "8 dec 2026",
+      "scope": "both",
+      "commits": [
+        {
+          "sha": "8457d53",
+          "author": "Steven Gort",
+          "type": "docs",
+          "subject": "The pin register records zizmor-action v0.9.2",
+          "details": [
+            "SECURITY-PIPELINE.md now lists zizmor-action at 1b4550e9 (v0.9.2), the hash the workflow pins. The supply-chain audit compares the two and blocked the update until they matched. The tag points at a signed commit, and v0.9.2 only adds a lock file for zizmor 1.33.1; this repository keeps zizmor itself at 1.29.0 (#406)."
+          ]
+        },
+        {
+          "sha": "9214250",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "The DSO map gives a contact address",
+          "details": [
+            "The header of dso.open-regels.nl now says \"Vragen of opmerkingen?\" after its question, with info@open-regels.nl as a mail link. It is shown also when there are no data, which is when a visitor is most likely to need it (#410)."
+          ]
+        },
+        {
+          "sha": "1ca3912",
+          "author": "Steven Gort",
+          "type": "docs",
+          "subject": "How Renovate treats the npm cooldown, corrected",
+          "details": [
+            "With min-release-age in .npmrc, Renovate passes npm no --before of its own and leaves the 14 days to npm, on update pull requests and lock-file maintenance alike. .npmrc and SECURITY-PIPELINE.md said it takes the stricter of two cutoffs and retries without one on ETARGET; neither happens here. The consequence was undocumented: a security fix younger than 14 days stops at npm, and its lockfile has to be updated by hand with --min-release-age=0 on the command line. The same correction went to ttl-editor and ronl-business-api (#373, #409)."
+          ]
+        },
+        {
+          "sha": "f00922f",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Update typescript-eslint to ^8.74.0 (frontend)",
+          "details": ["A development dependency, for linting only (#408)."]
+        },
+        {
+          "sha": "6b0648b",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Update zizmor-action to v0.9.2",
+          "details": ["The action that runs the workflow audit, pinned by hash (#406)."]
+        },
+        {
+          "sha": "382adeb",
+          "author": "Steven Gort",
+          "type": "ci",
+          "subject": "The DSO map site's build is a required check",
+          "details": [
+            "The ruleset on acc now also requires Build and Deploy DSO Map Site, so a pull request that breaks the map site's lint, types, tests or build can no longer be merged. A pull request that does not touch the map reports the check as skipped, which passes. SECURITY-PIPELINE.md and docs/ci-posture-across-repos.md record the seven required checks (#398, #405)."
+          ]
+        },
+        {
+          "sha": "810b592",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "dompurify 3.5.0 closes a high advisory",
+          "details": [
+            "The daily dependency audit failed on GHSA-hrxw-jjj6-2g2j in dompurify 3.4.18, a SAFE_FOR_TEMPLATES bypass. 3.5.0 fixes it and had passed the 14-day cooldown. Only the lockfile changed; the form viewer does not use SAFE_FOR_TEMPLATES, so the risk here was low (#378, #407)."
+          ]
+        },
+        {
+          "sha": "e4e04ef",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "Downloaded DSO decision models evaluate on Operaton",
+          "details": [
+            "The DMN 1.1 exports by RuleArts on DSO production, for example the Indieningsvereisten for Boom kappen of houtopstand vellen of Groningen (15650), leave every output column without a name. Operaton deploys them, but an unnamed output evaluates to an empty answer or a 400. The DMN download now names the output of a single-output table after its decision's result, and all three files that were checked deploy and evaluate (#388, #404)."
+          ]
+        },
+        {
+          "sha": "b96b219",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Update typescript-eslint to ^8.74.0 (DSO map site)",
+          "details": ["A development dependency, for linting only (#403)."]
+        },
+        {
+          "sha": "8616097",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Update typescript-eslint to ^8.74.0 (backend)",
+          "details": ["A development dependency, for linting only (#402)."]
+        },
+        {
+          "sha": "de14ff9",
+          "author": "Steven Gort",
+          "type": "docs",
+          "subject": "The pin register records zizmor-action v0.9.1",
+          "details": [
+            "SECURITY-PIPELINE.md lists the hash the workflow pins, so the supply-chain audit passes (#401)."
+          ]
+        },
+        {
+          "sha": "7b2427b",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Update zizmor-action to v0.9.1",
+          "details": ["The action that runs the workflow audit, pinned by hash (#401)."]
+        },
+        {
+          "sha": "330fb16",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Update lint-staged to ^17.6.2",
+          "details": ["A development dependency of the commit hook (#400)."]
+        },
+        {
+          "sha": "bdbe9ee",
+          "author": "renovate[bot]",
+          "type": "fix",
+          "subject": "Update the BPMN Modeler's libraries",
+          "details": [
+            "bpmn-js 18.33.1, bpmn-js-properties-panel 5.65.4 and @bpmn-io/properties-panel 3.60.2: patch releases of the libraries behind the BPMN Modeler (#399)."
+          ]
+        }
+      ]
+    },
+    {
+      "format": "commits",
       "version": "2026.12.1",
       "status": "Released",
       "date": "4 dec 2026",
