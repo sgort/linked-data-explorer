@@ -6167,6 +6167,8 @@ components:
               $ref: '#/components/schemas/DependencyStatus'
         shacl:
           $ref: '#/components/schemas/ShaclLayerStatus'
+        e2eFixtures:
+          $ref: '#/components/schemas/E2eFixturesStatus'
         documentation:
           type: string
           examples: [/v1/openapi.json]
@@ -6230,6 +6232,31 @@ components:
                 type: boolean
         error:
           type: string
+    E2eFixturesStatus:
+      type: object
+      description: >-
+        Whether ACC's engine holds every bundle in e2e-fixtures/. Set only on
+        ACC; `state` is off everywhere else. Reported only; never changes the
+        health status.
+      required: [state, checkedAt, deployed, problems]
+      properties:
+        state:
+          type: string
+          enum: [off, checking, in-sync, failed]
+        checkedAt:
+          type: [string, 'null']
+          format: date-time
+          description: When the last check finished; null before the first one.
+        deployed:
+          type: array
+          items:
+            type: string
+          description: The bundles the last check deployed; empty when all were in step.
+        problems:
+          type: array
+          items:
+            type: string
+          description: Why the last check failed; empty otherwise.
     PublicRopaRecord:
       type: object
       description: >-

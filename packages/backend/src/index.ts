@@ -8,6 +8,7 @@ import { errorHandler, notFoundHandler, BODY_SIZE_LIMIT } from './middleware/err
 import { versionMiddleware } from './middleware/version.middleware';
 import { externalTaskWorker } from './services/externalTaskWorker.service';
 import { startDsoMapTimer } from './services/dsoMap.timer';
+import { startFixtureSync } from './services/e2eFixtures.sync';
 import { startTestDeployCleanup } from './services/testDeploy.service';
 import { publishConfigProblem } from './services/triplydb.service';
 import { migrate } from './db/migrate';
@@ -97,6 +98,8 @@ const startServer = async () => {
     startTestDeployCleanup();
     // A no-op unless DSO_MAP_NIGHTLY_UTC is set (production only).
     startDsoMapTimer();
+    // A no-op unless E2E_FIXTURES_SYNC is set (ACC only); does not block.
+    startFixtureSync();
   });
 };
 
