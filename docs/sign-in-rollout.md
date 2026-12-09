@@ -65,6 +65,11 @@ serve on `http://localhost:3000` (one at a time; ttl-editor uses `strictPort`).
    `LDE_E2E_PASSWORD`, `LDE_E2E_CLIENT_SECRET` for the LDE fixtures deploy;
    the same `LDE_E2E_PASSWORD` for the ttl-editor journeys). Never in a repository.
 
+   One more ACC setting, on the backend App Service only: `E2E_FIXTURES_SYNC`,
+   the same engine URL as `OPERATON_BASE_URL`. With it, a bundle in
+   `e2e-fixtures/` reaches ACC's engine automatically after each ACC backend
+   deploy; other bundles are a manual deploy in the LDE Modeler.
+
 5. **Merge the three pull requests**, LDE and ttl-editor in the same release, so
    no frontend is live without sign-in while the backend already checks tokens.
    The RBA one only adds a script and can go any time before step 1 on PROD.
