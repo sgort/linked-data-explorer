@@ -676,8 +676,10 @@ export class OperatonService {
    */
   async missingUntenantedDecisions(keys: string[]): Promise<string[]> {
     if (keys.length === 0) return [];
+    // Operaton's /decision-definition ignores keyIn and keysIn (only `key=` filters),
+    // so this reads every latest untenanted definition and filters on the client.
     const response = await this.client.get('/decision-definition', {
-      params: { keyIn: keys.join(','), withoutTenantId: true, latestVersion: true },
+      params: { withoutTenantId: true, latestVersion: true },
     });
     const present = new Set(((response.data ?? []) as Array<{ key: string }>).map((r) => r.key));
     return keys.filter((k) => !present.has(k));

@@ -977,7 +977,7 @@ describe('ACC e2e-fixtures sync reads', () => {
 
     expect(mockGet.mock.calls[0][0]).toBe('/decision-definition');
     expect(mockGet.mock.calls[0][1]).toEqual({
-      params: { keyIn: 'K1,K2', withoutTenantId: true, latestVersion: true },
+      params: { withoutTenantId: true, latestVersion: true },
     });
     expect(missing).toEqual(['K2']);
   });

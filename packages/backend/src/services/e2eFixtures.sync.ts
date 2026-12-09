@@ -27,6 +27,13 @@ export interface FixtureSyncStatus {
 
 const PREFIX = '[E2E fixtures]';
 const INTERVAL = 15 * 60_000;
+const MAX_ERROR_TEXT = 300;
+
+/** An engine error for a problem line: the message, cut to 300 characters. */
+const errorText = (error: unknown): string => {
+  const message = getErrorMessage(error);
+  return message.length > MAX_ERROR_TEXT ? `${message.slice(0, MAX_ERROR_TEXT)}…` : message;
+};
 
 const initialStatus = (): FixtureSyncStatus => ({
   state: 'off',
@@ -81,7 +88,7 @@ async function syncDecision(unit: DecisionUnit, result: CheckResult): Promise<vo
       deploymentId: deployment.deploymentId,
     });
   } catch (error: unknown) {
-    result.problems.push(`${unit.file}: ${getErrorMessage(error)}`);
+    result.problems.push(`${unit.file}: ${errorText(error)}`);
   }
 }
 
@@ -97,7 +104,7 @@ async function checkExternal(keys: string[], result: CheckResult): Promise<void>
     }
   } catch (error: unknown) {
     result.problems.push(
-      `${keys.join(', ')}: could not check the external decisions: ${getErrorMessage(error)}`
+      `${keys.join(', ')}: could not check the external decisions: ${errorText(error)}`
     );
   }
 }
@@ -126,7 +133,7 @@ async function syncProcess(unit: ProcessUnit, result: CheckResult): Promise<void
       });
     }
   } catch (error: unknown) {
-    result.problems.push(`${unit.key}: ${getErrorMessage(error)}`);
+    result.problems.push(`${unit.key}: ${errorText(error)}`);
   }
 }
 
@@ -136,7 +143,7 @@ async function runCheck(): Promise<CheckResult> {
   try {
     units = loadFixtureUnits(config.e2eFixtures.root);
   } catch (error: unknown) {
-    result.problems.push(`e2e-fixtures could not be read: ${getErrorMessage(error)}`);
+    result.problems.push(`e2e-fixtures could not be read: ${errorText(error)}`);
     return result;
   }
   // Decisions first: the processes call them. One unit at a time; a failing

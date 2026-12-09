@@ -5,8 +5,8 @@
 // ACC's backend keeps its engine in step with e2e-fixtures/ itself and reports it
 // on /v1/health as `e2eFixtures`. The previous build keeps answering while Azure
 // starts the new one, so only an answer whose build.sha is the expected one counts.
-// Exits 0 when in step, or when the sync is switched off (a warning); exits 1 when
-// it failed or has not settled within five minutes.
+// Exits 0 when in step; exits 1 when the sync is switched off (E2E_FIXTURES_SYNC
+// unset), when it failed, or when it has not settled within five minutes.
 import { pathToFileURL } from 'node:url';
 
 const GIVE_UP_AFTER = 5 * 60_000;
@@ -69,9 +69,9 @@ async function main([url, expectedSha]) {
     }
     if (verdict === 'off') {
       console.log(
-        '::warning::E2E_FIXTURES_SYNC is not set on ACC; the engine is not kept in step with e2e-fixtures/'
+        "E2E_FIXTURES_SYNC is not set on the ACC backend App Service: ACC's engine is not kept in step with e2e-fixtures/. Set it to the value of OPERATON_BASE_URL."
       );
-      return 0;
+      return 1;
     }
     if (verdict === 'fail') {
       failed = true;

@@ -370,6 +370,20 @@ describe('checkFixtures', () => {
     expect(status.problems).toEqual([expect.stringMatching(/zorgtoeslag_resultaat.*timeout/)]);
   });
 
+  test('a long engine error is cut in the problem line', async () => {
+    mockHasNamed.mockImplementation(async (name: string) => {
+      if (name === units.decisions[0].deploymentName) throw new Error('x'.repeat(1000));
+      return true;
+    });
+
+    const status = await checkFixtures();
+
+    expect(status.problems).toHaveLength(1);
+    expect(status.problems[0].startsWith('flevoland/a.dmn: ')).toBe(true);
+    expect(status.problems[0].length).toBeLessThanOrEqual('flevoland/a.dmn: '.length + 301);
+    expect(status.problems[0].endsWith('…')).toBe(true);
+  });
+
   test('no external decisions means no external read', async () => {
     units.externalKeys = [];
 
