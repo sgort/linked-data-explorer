@@ -817,7 +817,7 @@ export class OperatonService {
    * consumer falls back to its legacy split). Infra ownership wins over caseworker
    * when both appear, since RIP processes also carry the broad `caseworker` role.
    */
-  private deriveBoardOwner(bpmnXml: string): string | undefined {
+  deriveBoardOwner(bpmnXml: string): string | undefined {
     const groups = new Set<string>();
     for (const m of bpmnXml.matchAll(/candidateGroups\s*=\s*["']([^"']+)["']/g)) {
       for (const g of m[1].split(',')) groups.add(g.trim());
